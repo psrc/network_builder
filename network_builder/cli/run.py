@@ -213,18 +213,18 @@ def build_network(configs_dir):
         if from_edge.empty:
             logger.warning("Warning: From edge from Turn %s not found!" % (turn.TurnID))
             continue
-        elif int(from_edge.NewINode) != j_node:
-            i_node = int(from_edge.NewINode)
+        elif from_edge.NewINode.values != j_node:
+            i_node = from_edge.NewINode.values
         else:
-            i_node = int(from_edge.NewJNode)
+            i_node = from_edge.NewJNode.values
         to_edge = scenario_edges[scenario_edges.PSRCEdgeID == turn.ToEdgeID]
         if to_edge.empty:
             logger.warning("Warning: To edge from Turn %s not found!" % (turn.TurnID))
             continue
-        elif int(to_edge.NewINode) != j_node:
-            k_node = int(to_edge.NewINode)
+        elif to_edge.NewINode.values != j_node:
+            k_node = to_edge.NewINode.values
         else:
-            k_node = int(to_edge.NewJNode)
+            k_node = to_edge.NewJNode.values
         turn_list.append(
             {
                 "turn_id": turn.TurnID,
@@ -305,6 +305,18 @@ def build_network(configs_dir):
                 config.reversibles[time_period][1],
             )
             model_links = test.full_network
+            try:
+                if model_links['id'].value_counts().max() > 1:
+                    duplicate_links = model_links[model_links['id'].value_counts().max() > 1]
+                    duplicate_links = duplicate_links.id.unique().to_list()
+                    duplicate_links = ",".join(map(str, duplicate_links))
+                    raise DuplicateLinksError
+                
+            except DuplicateLinksError as e:
+                logger.error(f"Links {duplicate_links} are duplicates")
+
+                
+
             model_nodes = test.junctions
 
             # Do Transit Stuff here
@@ -478,7 +490,7 @@ def build_network(configs_dir):
                     df.loc[df["submode"] == submode, colname] = 1
                 df.fillna(0, inplace=True)
                 df.drop(columns=["submode"], inplace=True)
-                # df = df.groupby('PSRCJunctID').max().reset_index()
+                df = df.groupby('PSRCJunctID').max().reset_index()
                 df.to_csv(file_system.build_file_dir/"transit_stops.csv", index=False
                 )
 

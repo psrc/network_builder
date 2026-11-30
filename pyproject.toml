@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "network_builder"
+version = "0.1.8"
+description = "Build Soundcast Networks."
+readme = { text = "network builder is a .", content-type = "text/markdown" }
+license = { text = "MIT" }
+authors = [
+    { name = "psrc staff", email = "scoe@psrc.org" },
+]
+keywords = ["GTFS"]
+requires-python = "==3.11.14"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "geopandas==1.1.1",
+    "pandas>=2.3.3,<3",
+    "pyarrow>=22.0.0",
+    "pydantic>=2.12.5",
+    "sqlalchemy>=2.0.45",
+    "networkx>=3.5",
+    "numpy==1.26.2",
+    "rasterstats>=0.20.0",
+    "pymssql>=2.3.8"
+
+]
+
+[project.urls]
+Homepage = "https://github.com/psrc/network_builder"
+
+[project.scripts]
+network_builder = "network_builder.cli.main:main"
+
+[tool.setuptools]
+zip-safe = false
+
+[tool.setuptools.packages.find]
+include = ["network_builder*"]
