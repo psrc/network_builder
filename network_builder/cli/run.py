@@ -18,9 +18,6 @@ from network_builder.core.emme_utilities import EmmeProject
 from network_builder.core.emme_utilities import EmmeNetwork
 from network_builder.utils.validate_settings import ValidateSettings
 from network_builder.utils.validate_settings import ValidateTableSettings
-from network_builder.core.projects import FlagNetworkFromProjects
-from network_builder.core.thin_network import ThinNetwork
-from network_builder.core.hov_system import BuildHOVSystem
 from network_builder.core.scenario_links import BuildScenarioLinks
 from network_builder.core.transit_segments import ConfigureTransitSegments
 from network_builder.utils.file_system import FileSystem
@@ -33,6 +30,12 @@ from network_builder.core.transit_segments_parallel import (
     trace_transit_route,
 )
 from network_builder.core.bike_network_parallel import calc_slope_parallel, init_pool
+from network_builder.steps.run_once import (
+    build_hov_system,
+    build_turns,
+    select_scenario_edges,
+    thin_network,
+)
 
 
 def add_run_args(parser, multiprocess=True):
@@ -47,50 +50,6 @@ def add_run_args(parser, multiprocess=True):
         help="path to configs dir",
     )
 
-
-def nodes_from_turns(turns, edges):
-    edge_list = turns.FrEdgeID.tolist() + turns.ToEdgeID.tolist()
-    edges = edges[edges.PSRCEdgeID.isin(edge_list)]
-    return list(set(edges.INode.tolist() + edges.JNode.tolist()))
-
-
-def nodes_from_transit(transit_points):
-    return list(set(transit_points.PSRCJunctID.tolist()))
-
-
-def nodes_from_centroids(junctions, config):
-    centroid_junctions = junctions[junctions.PSRCjunctID <= config.max_zone_number]
-    return centroid_junctions.PSRCjunctID.tolist()
-
-
-def retain_junctions(junctions):
-    retain_junctions = junctions[junctions.JunctionType == 10]
-    return retain_junctions.PSRCjunctID.tolist()
-
-
-def nodes_from_edges(list_of_edges, edges):
-    edges = edges[edges.PSRCEdgeID.isin(list_of_edges)]
-    node_list = edges.INode.tolist()
-    print(len(node_list))
-    node_list = node_list + edges.JNode.tolist()
-    return list(set(node_list))
-
-
-def get_potential_thin_nodes(edges):
-    node_list = edges.INode.tolist() + edges.JNode.tolist()
-    df = pd.DataFrame(pd.Series(node_list).value_counts())
-    df.rename(columns={"count": "node_count"}, inplace=True)
-    df = df[df.node_count == 2]
-    return df.index.tolist()
-
-
-def nodes_to_retain(edges, config, network_data):
-    junctions = retain_junctions(network_data.gdf_Junctions)
-    centroids = nodes_from_centroids(network_data.gdf_Junctions, config)
-    turn_nodes = nodes_from_turns(network_data.gdf_TurnMovements, edges)
-    transit_nodes = nodes_from_transit(network_data.gdf_TransitPoints)
-    edge_nodes = nodes_from_edges(network_data.df_tolls["PSRCEdgeID"].tolist(), edges)
-    return turn_nodes + centroids + transit_nodes + junctions + edge_nodes
 
 def insert_line_at_top(file_path, line_to_insert):
     """
@@ -168,83 +127,12 @@ def build_network(configs_dir):
     else:
         crs = config.input_crs
 
-    if config.update_network_from_projects:
-        logger.info("Start updating network from projects")
-        flagged_network = FlagNetworkFromProjects(
-            network_data.gdf_TransRefEdges,
-            network_data.gdf_ProjectRoutes,
-            network_data.gdf_Junctions,
-            config,
-            logger
-        )
-        scenario_edges = flagged_network.scenario_edges
-        logger.info("Finished updating network from projects")
-    else:
-        scenario_edges = network_data.gdf_TransRefEdges.loc[
-            (
-                (network_data.gdf_TransRefEdges.InServiceDate <= config.model_year)
-                & (network_data.gdf_TransRefEdges.ActiveLink > 0)
-                & (network_data.gdf_TransRefEdges.ActiveLink != 999)
-            )
-        ]
-        scenario_edges["projRteID"] = 0
-
-    logger.info("Start network thinning")
-    start_edge_count = len(scenario_edges)
-    retain_nodes = nodes_to_retain(scenario_edges, config, network_data)
-    potential_thin_nodes = get_potential_thin_nodes(scenario_edges)
-    potential_thin_nodes = [x for x in potential_thin_nodes if x not in retain_nodes]
-    logger.info(" %s Potential nodes to thin", len(potential_thin_nodes))
-    thinned_network = ThinNetwork(
-        scenario_edges, network_data.gdf_Junctions, potential_thin_nodes, logger, config
+    scenario_edges = select_scenario_edges(network_data, config, logger)
+    scenario_edges, scenario_junctions = thin_network(
+        scenario_edges, network_data, config, logger
     )
-    scenario_edges = thinned_network.thinned_edges_gdf
-    scenario_junctions = thinned_network.thinned_junctions_gdf
-    final_edge_count = len(scenario_edges)
-    logger.info(
-        "Network went from %s edges to %s." % (start_edge_count, final_edge_count)
-    )
-    logger.info("Finished thinning network")
-
-    # turns:
-    assert scenario_edges["PSRCEdgeID"].is_unique, (
-        "PSRCEdgeID must be unique in scenario_edges to build turns"
-    )
-    edge_nodes = scenario_edges[["PSRCEdgeID", "NewINode", "NewJNode"]]
-    turns = network_data.gdf_TurnMovements[
-        ["TurnID", "PSRCJunctID", "FrEdgeID", "ToEdgeID"]
-    ].copy()
-    turns["j_node"] = turns["PSRCJunctID"].astype(int) + config.node_offset
-
-    # Turns whose from or to edge is not in the scenario network are dropped.
-    from_missing = ~turns["FrEdgeID"].isin(edge_nodes["PSRCEdgeID"])
-    to_missing = ~turns["ToEdgeID"].isin(edge_nodes["PSRCEdgeID"])
-    for turn_id, fr_miss in zip(
-        turns.loc[from_missing | to_missing, "TurnID"],
-        from_missing[from_missing | to_missing],
-    ):
-        edge_end = "From" if fr_miss else "To"
-        logger.warning("Warning: %s edge from Turn %s not found!" % (edge_end, turn_id))
-    turns = turns.loc[~(from_missing | to_missing)]
-
-    turns = turns.merge(
-        edge_nodes.add_prefix("fr_"), how="left", left_on="FrEdgeID", right_on="fr_PSRCEdgeID"
-    ).merge(
-        edge_nodes.add_prefix("to_"), how="left", left_on="ToEdgeID", right_on="to_PSRCEdgeID"
-    )
-    # The node at the far end of each edge from the junction (j_node).
-    turns["i_node"] = np.where(
-        turns["fr_NewINode"] != turns["j_node"], turns["fr_NewINode"], turns["fr_NewJNode"]
-    ).astype(int)
-    turns["k_node"] = np.where(
-        turns["to_NewINode"] != turns["j_node"], turns["to_NewINode"], turns["to_NewJNode"]
-    ).astype(int)
-
-    turn_df = turns.rename(columns={"TurnID": "turn_id"})[
-        ["turn_id", "i_node", "j_node", "k_node"]
-    ]
-    turn_df = turn_df.merge(
-        network_data.gdf_TurnMovements, how="left", left_on="turn_id", right_on="TurnID"
+    turn_df = build_turns(
+        scenario_edges, network_data.gdf_TurnMovements, config, logger
     )
 
     if config.create_emme_network:
@@ -256,14 +144,8 @@ def build_network(configs_dir):
         )
         os.path.join(file_system.emme_dir/"emme_networks")
 
-        
-        # flag links that are HOV
-        hov_columns = [col for col in scenario_edges.columns if "LanesHOV" in col]
-        scenario_edges["is_hov"] = scenario_edges[hov_columns].sum(axis=1)
-        scenario_edges["is_hov"] = np.where(scenario_edges["is_hov"] > 0, 1, 0)
-        scenario_edges["is_managed"] = 0
-
-        hov_system = BuildHOVSystem(scenario_edges, scenario_junctions, logger, config)
+        hov_tables = build_hov_system(scenario_edges, scenario_junctions, config, logger)
+        scenario_edges = hov_tables["edges"]
 
         bike_network = pd.DataFrame()
 
@@ -275,20 +157,20 @@ def build_network(configs_dir):
             ij_field_name = "IJLanesHOV" + time_period
             ji_field_name = "JILanesHOV" + time_period
             # Get edges that have an hov attribute for this time period
-            hov_edges = hov_system.hov_edges[
-                (hov_system.hov_edges[ij_field_name] > 0)
-                | (hov_system.hov_edges[ji_field_name] > 0)
+            hov_edges = hov_tables["hov_edges"][
+                (hov_tables["hov_edges"][ij_field_name] > 0)
+                | (hov_tables["hov_edges"][ji_field_name] > 0)
             ]
             hov_junction_list = list(
                 set(hov_edges.NewINode.tolist() + hov_edges.NewJNode.tolist())
             )
-            hov_junctions = hov_system.hov_junctions[
-                hov_system.hov_junctions.ScenarioNodeID.isin(hov_junction_list)
+            hov_junctions = hov_tables["hov_junctions"][
+                hov_tables["hov_junctions"].ScenarioNodeID.isin(hov_junction_list)
             ]
 
-            hov_weave_edges = hov_system.hov_weave_edges[
-                (hov_system.hov_weave_edges.NewINode.isin(hov_junction_list))
-                | (hov_system.hov_weave_edges.NewJNode.isin(hov_junction_list))
+            hov_weave_edges = hov_tables["hov_weave_edges"][
+                (hov_tables["hov_weave_edges"].NewINode.isin(hov_junction_list))
+                | (hov_tables["hov_weave_edges"].NewJNode.isin(hov_junction_list))
             ]
 
             # test = BuildHOVSystem(scenario_edges, scenario_junctions, time_period, config)
