@@ -205,35 +205,42 @@ def build_network(configs_dir):
     logger.info("Finished thinning network")
 
     # turns:
-    turn_list = []
-    for turn in network_data.gdf_TurnMovements.iterrows():
-        turn = turn[1]
-        j_node = int(turn.PSRCJunctID) + config.node_offset
-        from_edge = scenario_edges[scenario_edges.PSRCEdgeID == turn.FrEdgeID]
-        if from_edge.empty:
-            logger.warning("Warning: From edge from Turn %s not found!" % (turn.TurnID))
-            continue
-        elif from_edge.NewINode.values != j_node:
-            i_node = from_edge.NewINode.values
-        else:
-            i_node = from_edge.NewJNode.values
-        to_edge = scenario_edges[scenario_edges.PSRCEdgeID == turn.ToEdgeID]
-        if to_edge.empty:
-            logger.warning("Warning: To edge from Turn %s not found!" % (turn.TurnID))
-            continue
-        elif to_edge.NewINode.values != j_node:
-            k_node = to_edge.NewINode.values
-        else:
-            k_node = to_edge.NewJNode.values
-        turn_list.append(
-            {
-                "turn_id": turn.TurnID,
-                "i_node": i_node,
-                "j_node": j_node,
-                "k_node": k_node,
-            }
-        )
-    turn_df = pd.DataFrame(turn_list)
+    assert scenario_edges["PSRCEdgeID"].is_unique, (
+        "PSRCEdgeID must be unique in scenario_edges to build turns"
+    )
+    edge_nodes = scenario_edges[["PSRCEdgeID", "NewINode", "NewJNode"]]
+    turns = network_data.gdf_TurnMovements[
+        ["TurnID", "PSRCJunctID", "FrEdgeID", "ToEdgeID"]
+    ].copy()
+    turns["j_node"] = turns["PSRCJunctID"].astype(int) + config.node_offset
+
+    # Turns whose from or to edge is not in the scenario network are dropped.
+    from_missing = ~turns["FrEdgeID"].isin(edge_nodes["PSRCEdgeID"])
+    to_missing = ~turns["ToEdgeID"].isin(edge_nodes["PSRCEdgeID"])
+    for turn_id, fr_miss in zip(
+        turns.loc[from_missing | to_missing, "TurnID"],
+        from_missing[from_missing | to_missing],
+    ):
+        edge_end = "From" if fr_miss else "To"
+        logger.warning("Warning: %s edge from Turn %s not found!" % (edge_end, turn_id))
+    turns = turns.loc[~(from_missing | to_missing)]
+
+    turns = turns.merge(
+        edge_nodes.add_prefix("fr_"), how="left", left_on="FrEdgeID", right_on="fr_PSRCEdgeID"
+    ).merge(
+        edge_nodes.add_prefix("to_"), how="left", left_on="ToEdgeID", right_on="to_PSRCEdgeID"
+    )
+    # The node at the far end of each edge from the junction (j_node).
+    turns["i_node"] = np.where(
+        turns["fr_NewINode"] != turns["j_node"], turns["fr_NewINode"], turns["fr_NewJNode"]
+    ).astype(int)
+    turns["k_node"] = np.where(
+        turns["to_NewINode"] != turns["j_node"], turns["to_NewINode"], turns["to_NewJNode"]
+    ).astype(int)
+
+    turn_df = turns.rename(columns={"TurnID": "turn_id"})[
+        ["turn_id", "i_node", "j_node", "k_node"]
+    ]
     turn_df = turn_df.merge(
         network_data.gdf_TurnMovements, how="left", left_on="turn_id", right_on="TurnID"
     )
