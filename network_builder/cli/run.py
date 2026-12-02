@@ -1,13 +1,12 @@
-import pyogrio
 import sys
 import argparse
+import geopandas as gpd
 import pandas as pd
 import numpy as np
 import yaml
 import datetime
 import multiprocessing as mp
 from pathlib import Path
-from networkx.algorithms.components import *
 import inro.emme.database.emmebank as _eb
 import inro.emme.desktop.app as app
 import json
@@ -27,10 +26,13 @@ from network_builder.core.transit_segments import ConfigureTransitSegments
 from network_builder.utils.file_system import FileSystem
 from network_builder.core.zone_inputs import BuildZoneInputs
 from network_builder.core.transit_headways import TransitHeadways
-from network_builder.utils.log_controller import *
+from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
-from network_builder.core.transit_segments_parallel import *
-from network_builder.core.bike_network_parallel import *
+from network_builder.core.transit_segments_parallel import (
+    init_transit_segment_pool,
+    trace_transit_route,
+)
+from network_builder.core.bike_network_parallel import calc_slope_parallel, init_pool
 
 
 def add_run_args(parser, multiprocess=True):
