@@ -312,17 +312,9 @@ def build_network(configs_dir):
                 config.reversibles[time_period][1],
             )
             model_links = test.full_network
-            try:
-                if model_links['id'].value_counts().max() > 1:
-                    duplicate_links = model_links[model_links['id'].value_counts().max() > 1]
-                    duplicate_links = duplicate_links.id.unique().to_list()
-                    duplicate_links = ",".join(map(str, duplicate_links))
-                    raise DuplicateLinksError
-                
-            except DuplicateLinksError as e:
-                logger.error(f"Links {duplicate_links} are duplicates")
-
-                
+            dupes = model_links.loc[model_links["id"].duplicated(keep=False), "id"].unique()
+            if len(dupes):
+                logger.error("Duplicate links in %s: %s", time_period, ",".join(map(str, dupes)))
 
             model_nodes = test.junctions
 
