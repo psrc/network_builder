@@ -3,6 +3,7 @@
 Needs neither Emme nor input data.
 """
 
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -151,4 +152,10 @@ def test_wrong_scope_and_duplicate_names_rejected():
 
 
 def test_pipeline_core_does_not_import_emme():
-    assert "inro" not in sys.modules
+    # Fresh interpreter: other test modules may have imported Emme already.
+    code = (
+        "import sys; import network_builder.pipeline; "
+        "from network_builder.pipeline import Pipeline, Stage, BuildContext; "
+        "assert 'inro' not in sys.modules, 'inro imported'"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

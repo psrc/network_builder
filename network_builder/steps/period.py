@@ -110,6 +110,13 @@ def add_link_weight(model_links):
     return model_links
 
 
+def period_route_ids(transit_lines, time_period):
+    """LineIDs of the transit lines that run in time_period (Headway_<period> > 0)."""
+    return transit_lines.loc[
+        transit_lines["Headway_" + time_period] > 0
+    ].LineID.tolist()
+
+
 def trace_transit(model_links, transit_lines, transit_points, time_period, config, logger):
     """Trace the period's transit routes onto the model links.
 
@@ -125,9 +132,7 @@ def trace_transit(model_links, transit_lines, transit_points, time_period, confi
     "transit_mode", "LineID". With one segment or none the unconfigured
     table is returned.
     """
-    route_id_list = transit_lines.loc[
-        transit_lines["Headway_" + time_period] > 0
-    ].LineID.tolist()
+    route_id_list = period_route_ids(transit_lines, time_period)
     print(len(route_id_list))
     if not route_id_list:
         return None

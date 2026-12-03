@@ -11,35 +11,41 @@ from network_builder.core.thin_network import ThinNetwork
 # --------------------------------------------------------------------------- #
 # Scenario edges
 # --------------------------------------------------------------------------- #
-def select_scenario_edges(network_data, config, logger):
-    """Return the edges in the scenario.
+def flag_edges_from_projects(network_data, config, logger):
+    """Return the scenario edges, updated from projects.
 
-    With config.update_network_from_projects, wraps FlagNetworkFromProjects:
-    edges covered by projects get the project's attributes and
-    "projRteID" (the updating project's id). Otherwise keeps edges with
-    InServiceDate <= model_year and 0 < ActiveLink != 999, and adds
+    Used when config.update_network_from_projects is true. Wraps
+    FlagNetworkFromProjects: edges covered by projects get the project's
+    attributes, and "projRteID" is set to the updating project's id.
+    """
+    logger.info("Start updating network from projects")
+    flagged_network = FlagNetworkFromProjects(
+        network_data.gdf_TransRefEdges,
+        network_data.gdf_ProjectRoutes,
+        network_data.gdf_Junctions,
+        config,
+        logger
+    )
+    scenario_edges = flagged_network.scenario_edges
+    logger.info("Finished updating network from projects")
+    return scenario_edges
+
+
+def filter_in_service_edges(network_data, config):
+    """Return the scenario edges without projects.
+
+    Used when config.update_network_from_projects is false. Keeps edges
+    with InServiceDate <= model_year and 0 < ActiveLink != 999. Adds
     "projRteID" = 0.
     """
-    if config.update_network_from_projects:
-        logger.info("Start updating network from projects")
-        flagged_network = FlagNetworkFromProjects(
-            network_data.gdf_TransRefEdges,
-            network_data.gdf_ProjectRoutes,
-            network_data.gdf_Junctions,
-            config,
-            logger
+    scenario_edges = network_data.gdf_TransRefEdges.loc[
+        (
+            (network_data.gdf_TransRefEdges.InServiceDate <= config.model_year)
+            & (network_data.gdf_TransRefEdges.ActiveLink > 0)
+            & (network_data.gdf_TransRefEdges.ActiveLink != 999)
         )
-        scenario_edges = flagged_network.scenario_edges
-        logger.info("Finished updating network from projects")
-    else:
-        scenario_edges = network_data.gdf_TransRefEdges.loc[
-            (
-                (network_data.gdf_TransRefEdges.InServiceDate <= config.model_year)
-                & (network_data.gdf_TransRefEdges.ActiveLink > 0)
-                & (network_data.gdf_TransRefEdges.ActiveLink != 999)
-            )
-        ]
-        scenario_edges["projRteID"] = 0
+    ]
+    scenario_edges["projRteID"] = 0
     return scenario_edges
 
 
