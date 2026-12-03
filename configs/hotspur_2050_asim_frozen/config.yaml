@@ -264,7 +264,7 @@ dir_toll_columns : ['IJtollSOVAM',
 'JItollTrkHvyPM', 'JItollTrkHvyEV','JItollTrkHvyNI']
 
 # Non-Directional attributes used for networkt thnning.
-non_dir_columns : ['FacilityType', 'NewFacilityType', 'LinkType', 'projRteID', 'Oneway', 'CountID', 'CountyID', 'Processing']
+non_dir_columns : ['FacilityType', 'NewFacilityType', 'LinkType', 'projRteID', 'Modes', 'Oneway', 'CountID', 'CountyID', 'Processing']
 
 # Attributes in addition to the dir_attributes that can get updated by projects
 project_columns : ['projRteID', 'Change_Type', 'Modes', 'FacilityType', 'Oneway', 'InServiceDate']
