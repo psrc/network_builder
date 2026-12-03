@@ -13,19 +13,24 @@ import inro.emme.desktop.app as app
 import json
 from shutil import copy2 as shcopy
 import os
-import re
 from network_builder.core.emme_utilities import EmmeProject
 from network_builder.core.emme_utilities import EmmeNetwork
 from network_builder.utils.validate_settings import ValidateSettings
 from network_builder.utils.validate_settings import ValidateTableSettings
 from network_builder.utils.file_system import FileSystem
-from network_builder.core.zone_inputs import BuildZoneInputs
-from network_builder.core.transit_headways import TransitHeadways
 from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
+from network_builder.steps.once_from_am import (
+    build_headways,
+    build_transit_stops,
+    build_zone_tables,
+)
 from network_builder.steps.outputs import (
+    write_headways,
     write_period_shapefiles,
     write_transit_segments_csv,
+    write_transit_stops,
+    write_zone_files,
 )
 from network_builder.steps.period import (
     add_link_weight,
@@ -55,21 +60,6 @@ def add_run_args(parser, multiprocess=True):
         help="path to configs dir",
     )
 
-
-def insert_line_at_top(file_path, line_to_insert):
-    """
-    Inserts a line at the top of a file without adding quotes to each line.
-    """
-    file_path = Path(file_path)
-    # Read the existing content of the file
-    with file_path.open("r") as file:
-        lines = file.readlines()
-
-    line_list = [f'{line_to_insert}\n']
-    for line in lines:
-        line_list.append(re.sub(r'"', '', line))
-    with file_path.open("w") as file:
-        file.writelines(line_list)
 
 def create_emme_bank(file_system, config):
     """Create an Emme bank and scenario."""
@@ -187,107 +177,16 @@ def build_network(configs_dir):
 
             # Use AM network to create zone, park and ride, and transit stops files
             if time_period == "AM":
-                zonal_inputs = BuildZoneInputs(
-                    model_nodes,
-                    network_data.gdf_ProjectRoutes,
-                    network_data.df_evtPointProjectOutcomes,
-                    network_data.gdf_zones, 
-                    config,
-                    logger,
+                taz_index, p_r_nodes, fare_zones = build_zone_tables(
+                    model_nodes, network_data, config, logger
                 )
-                zonal_inputs_tuple = zonal_inputs.build_zone_inputs()
-                path = file_system.build_file_dir/"TAZIndex.txt"
-                _df = zonal_inputs_tuple[0]
-                _df.fillna(0, inplace=True)
-                tazindex_cols = ["Zone_id", "zone_ordinal", "Dest_eligible", "External"]
-                _df[tazindex_cols] = _df[tazindex_cols].astype("int32").astype("str")
-                _df.to_csv(path, columns=tazindex_cols, index=False, sep="\t")
+                write_zone_files(taz_index, p_r_nodes, fare_zones, file_system)
 
-                path = file_system.build_file_dir/"p_r_nodes.csv"
-                _df = zonal_inputs_tuple[1]
-                _df[["NodeID", "ZoneID", "Capacity", "Cost"]] = (
-                    _df[["NodeID", "ZoneID", "Capacity", "Cost"]]
-                    .astype("int")
-                    .astype("str")
-                )
-                _df.to_csv(
-                    path,
-                    columns=[
-                        "NodeID",
-                        "ZoneID",
-                        "XCoord",
-                        "YCoord",
-                        "Capacity",
-                        "Cost",
-                    ],
-                    index=False,
-                )
-                _df = zonal_inputs_tuple[2]
-                path = file_system.build_file_dir/"transit_fare_zones.grt"
-                _df.to_csv(path, sep = ' ', header=False, index = False)
-                insert_line_at_top(path, "t groups")
-                
-                headways = TransitHeadways(
-                    network_data.gdf_TransitLines,
-                    network_data.df_transit_frequencies,
-                    config,
-                    logger,
-                )
-                headways_df = headways.build_headways()
-                path =  file_system.build_file_dir/ "headways.csv"
-                headways_df.to_csv(path)
+                headways = build_headways(network_data, config, logger)
+                write_headways(headways, file_system)
 
-                # Create transit stops file
-                df = pd.DataFrame()
-                for mode in pd.unique(network_data.gdf_TransitLines["Mode"]):
-                    transit_edges_submode = network_data.gdf_TransitLines[
-                        network_data.gdf_TransitLines["Mode"] == mode
-                    ]
-                    stops_df = network_data.gdf_TransitPoints[
-                        network_data.gdf_TransitPoints["LineID"].isin(
-                            transit_edges_submode["LineID"].values
-                        )
-                    ]
-                    stops_df["submode"] = mode
-                    stops_df["x"] = stops_df.geometry.x
-                    stops_df["y"] = stops_df.geometry.y
-                    df = pd.concat([df, stops_df[["submode", "x", "y", "PSRCJunctID"]]])
-                # Now BRT
-                transit_edges_submode = network_data.gdf_TransitLines[
-                    network_data.gdf_TransitLines["TransitType"] == 3
-                ]
-                stops_df = network_data.gdf_TransitPoints[
-                    network_data.gdf_TransitPoints["LineID"].isin(
-                        transit_edges_submode["LineID"].values
-                    )
-                ]
-                stops_df["submode"] = "z"
-                stops_df["x"] = stops_df.geometry.x
-                stops_df["y"] = stops_df.geometry.y
-                df = pd.concat([df, stops_df[["submode", "x", "y", "PSRCJunctID"]]])
-
-                # Now Street Car
-                transit_edges_submode = network_data.gdf_TransitLines[
-                    network_data.gdf_TransitLines["TransitType"] == 4
-                ]
-                stops_df = network_data.gdf_TransitPoints[
-                    network_data.gdf_TransitPoints["LineID"].isin(
-                        transit_edges_submode["LineID"].values
-                    )
-                ]
-                stops_df["submode"] = "y"
-                stops_df["x"] = stops_df.geometry.x
-                stops_df["y"] = stops_df.geometry.y
-                df = pd.concat([df, stops_df[["submode", "x", "y", "PSRCJunctID"]]])
-
-                df = df.groupby(["submode", "PSRCJunctID"]).max().reset_index()
-                for submode, colname in config.submode_dict.items():
-                    df.loc[df["submode"] == submode, colname] = 1
-                df.fillna(0, inplace=True)
-                df.drop(columns=["submode"], inplace=True)
-                df = df.groupby('PSRCJunctID').max().reset_index()
-                df.to_csv(file_system.build_file_dir/"transit_stops.csv", index=False
-                )
+                transit_stops = build_transit_stops(network_data, config)
+                write_transit_stops(transit_stops, file_system)
 
             # TODO: bike slope is computed on the first period's links (again
             # on later periods only while the result is empty) and joined by
