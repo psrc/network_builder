@@ -82,10 +82,6 @@ class Edges(DataFrameModel):
     JILanesHOVEV: Series[float] = Field(description="JI HOV lanes - EV", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
     JILanesHOVNI: Series[float] = Field(description="JI HOV lanes - NI", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
 
-    # ========== DIRECTIONAL - GP ADJUSTMENTS ==========
-    IJlanesGPadjust: Series[float] = Field(description="IJ GP lanes adjustment", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIlanesGPadjust: Series[float] = Field(description="JI GP lanes adjustment", metadata={"directional": True, "thin_compare": True}, nullable=False)
-
     # ========== DIRECTIONAL - SPEED LIMITS ==========
     IJSpeedLimit: Series[float] = Field(description="IJ speed limit", metadata={"directional": True, "thin_compare": True}, nullable=False)
     JISpeedLimit: Series[float] = Field(description="JI speed limit", metadata={"directional": True, "thin_compare": True}, nullable=False)
@@ -102,14 +98,6 @@ class Edges(DataFrameModel):
     IJLaneCapHOV: Series[float] = Field(description="IJ HOV lane capacity", metadata={"directional": True, "thin_compare": True}, nullable=False)
     JILaneCapHOV: Series[float] = Field(description="JI HOV lane capacity", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
-    # ========== DIRECTIONAL - SIDEWALKS ==========
-    IJSideWalks: Series[float] = Field(description="IJ sidewalks", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JISideWalks: Series[float] = Field(description="JI sidewalks", metadata={"directional": True, "thin_compare": True}, nullable=False)
-
-    # ========== DIRECTIONAL - BIKE LANES ==========
-    IJBikeLanes: Series[float] = Field(description="IJ bike lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
-    JIBikeLanes: Series[float] = Field(description="JI bike lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
-
     # ========== DIRECTIONAL - BIKE TYPE ==========
     IJBikeType: Series[int] = Field(description="IJ bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
     JIBikeType: Series[int] = Field(description="JI bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
@@ -117,10 +105,6 @@ class Edges(DataFrameModel):
     # ========== DIRECTIONAL - TRANSIT LANES ==========
     IJLanesTR: Series[float] = Field(description="IJ transit lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
     JILanesTR: Series[float] = Field(description="JI transit lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
-
-    # ========== DIRECTIONAL - TRUCK LANES ==========
-    IJLanesTK: Series[float] = Field(description="IJ truck lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
-    JILanesTK: Series[float] = Field(description="JI truck lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
 
     # ========== TOLL - SOV ==========
     IJtollSOVAM: Series[float] = Field(description="IJ toll SOV - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)

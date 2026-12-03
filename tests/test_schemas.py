@@ -96,7 +96,7 @@ def test_error_raises_and_off_skips(tmp_path):
 
 def test_lane_counts_stop_the_build_and_are_reported_by_edge_id(caplog):
     assert "IJLanesHOVMD" in S.columns_with(S.Edges, "stop_on_failure")
-    assert "IJlanesGPadjust" not in S.columns_with(S.Edges, "stop_on_failure")
+    assert "IJSpeedLimit" not in S.columns_with(S.Edges, "stop_on_failure")
     assert S.columns_with(S.Edges, "key") == ["PSRCEdgeID"]
 
     from pandera.pandas import DataFrameModel, Field

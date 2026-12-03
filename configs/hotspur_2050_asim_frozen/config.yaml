@@ -157,12 +157,6 @@ extra_attributes:
 #     directions: ['IJ', 'JI']
 #     description: 'HOV lane capacity by direction and time period'
 #   
-#   # GP lane adjustments (time-period dependent)
-#   gp_adjust:
-#     template: '{direction}lanesGPadjust'
-#     directions: ['IJ', 'JI']
-#     description: 'General Purpose lane adjustments by direction'
-#   
 #   # Speed and VDF (non-time-dependent directional attributes)
 #   speed_vdf:
 #     - 'IJSpeedLimit'
@@ -179,10 +173,6 @@ extra_attributes:
 #   
 #   # Bike and pedestrian infrastructure
 #   bike_walk:
-#     - 'IJSideWalks'
-#     - 'JISideWalks'
-#     - 'IJBikeLanes'
-#     - 'JIBikeLanes'
 #     - 'IJBikeType'
 #     - 'JIBikeType'
 #   
@@ -190,8 +180,6 @@ extra_attributes:
 #   static_directional:
 #     - 'IJLanesTR'
 #     - 'JILanesTR'
-#     - 'IJLanesTK'
-#     - 'JILanesTK'
 #   
 #   # Toll identifiers (non-directional)
 #   toll_identifiers:
@@ -258,11 +246,9 @@ extra_attributes:
 
 # Directional attributes used for project updates & network thinning.
 dir_columns: ['IJLanesGPAM', 'IJLanesGPMD', 'IJLanesGPPM', 'IJLanesGPEV', 'IJLanesGPNI', 'JILanesGPAM', 
-'JILanesGPMD', 'JILanesGPPM', 'JILanesGPEV', 'JILanesGPNI', 'IJlanesGPadjust', 'JIlanesGPadjust', 
-'IJLanesHOVAM', 'IJLanesHOVMD', 'IJLanesHOVPM', 'IJLanesHOVEV', 'IJLanesHOVNI', 'JILanesHOVAM', 
+'JILanesGPMD', 'JILanesGPPM', 'JILanesGPEV', 'JILanesGPNI', 'IJLanesHOVAM', 'IJLanesHOVMD', 'IJLanesHOVPM', 'IJLanesHOVEV', 'IJLanesHOVNI', 'JILanesHOVAM', 
 'JILanesHOVMD', 'JILanesHOVPM', 'JILanesHOVEV', 'JILanesHOVNI', 'IJSpeedLimit', 'JISpeedLimit', 
-'IJVDFunc', 'JIVDFunc', 'IJLaneCapGP', 'IJLaneCapHOV', 'JILaneCapGP', 'JILaneCapHOV', 'IJSideWalks', 
-'JISideWalks', 'IJBikeLanes', 'JIBikeLanes', 'IJLanesTR', 'JILanesTR', 'IJLanesTK', 'JILanesTK','IJBikeType','JIBikeType']
+'IJVDFunc', 'JIVDFunc', 'IJLaneCapGP', 'IJLaneCapHOV', 'JILaneCapGP', 'JILaneCapHOV', 'IJLanesTR', 'JILanesTR', 'IJBikeType','JIBikeType']
 
 toll_columns: ['PSRCEdgeID']  
 
@@ -278,7 +264,7 @@ dir_toll_columns : ['IJtollSOVAM',
 'JItollTrkHvyPM', 'JItollTrkHvyEV','JItollTrkHvyNI']
 
 # Non-Directional attributes used for networkt thnning.
-non_dir_columns : ['FacilityType', 'NewFacilityTpe', 'LinkType', 'projRteID', '', 'Oneway', 'CountID', 'CountyID', 'Processing']
+non_dir_columns : ['FacilityType', 'NewFacilityType', 'LinkType', 'projRteID', 'Oneway', 'CountID', 'CountyID', 'Processing']
 
 # Attributes in addition to the dir_attributes that can get updated by projects
 project_columns : ['projRteID', 'Change_Type', 'Modes', 'FacilityType', 'Oneway', 'InServiceDate']
