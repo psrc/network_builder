@@ -1,8 +1,9 @@
 import sys
 import argparse
-import geopandas as gpd
+# geopandas (and its GDAL DLLs) must load before the Emme inro modules;
+# importing inro first fails with "DLL load failed while importing _services".
+import geopandas  # noqa: F401
 import pandas as pd
-import numpy as np
 import yaml
 import datetime
 import multiprocessing as mp
@@ -10,7 +11,6 @@ from pathlib import Path
 import inro.emme.database.emmebank as _eb
 import inro.emme.desktop.app as app
 import json
-from rasterstats import point_query
 from shutil import copy2 as shcopy
 import os
 import re
@@ -18,21 +18,22 @@ from network_builder.core.emme_utilities import EmmeProject
 from network_builder.core.emme_utilities import EmmeNetwork
 from network_builder.utils.validate_settings import ValidateSettings
 from network_builder.utils.validate_settings import ValidateTableSettings
-from network_builder.core.transit_segments import ConfigureTransitSegments
 from network_builder.utils.file_system import FileSystem
 from network_builder.core.zone_inputs import BuildZoneInputs
 from network_builder.core.transit_headways import TransitHeadways
 from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
-from network_builder.core.transit_segments_parallel import (
-    init_transit_segment_pool,
-    trace_transit_route,
+from network_builder.steps.outputs import (
+    write_period_shapefiles,
+    write_transit_segments_csv,
 )
-from network_builder.core.bike_network_parallel import calc_slope_parallel, init_pool
 from network_builder.steps.period import (
     add_link_weight,
     assemble_period_network,
     build_model_links,
+    compute_bike_slope,
+    finalize_links,
+    trace_transit,
 )
 from network_builder.steps.run_once import (
     build_hov_system,
@@ -158,7 +159,7 @@ def build_network(configs_dir):
         hov_tables = build_hov_system(scenario_edges, scenario_junctions, config, logger)
         scenario_edges = hov_tables["edges"]
 
-        bike_network = pd.DataFrame()
+        bike_slope = pd.DataFrame()
 
         for time_period in config.time_periods:
             dir = file_system.shapefile_dir/f"{time_period}"
@@ -172,66 +173,17 @@ def build_network(configs_dir):
             )
             model_links = add_link_weight(model_links)
 
-            route_id_list = network_data.gdf_TransitLines.loc[
-                network_data.gdf_TransitLines["Headway_" + time_period] > 0
-            ].LineID.tolist()
-            print(len(route_id_list))
-            if route_id_list:
-                logger.info("Start tracing %s routes", len(route_id_list))
-
-                # when tracing, only use edges that support transit
-                transit_edges = model_links.loc[
-                    (model_links.i > config.max_zone_number)
-                    & (model_links.j > config.max_zone_number)
-                ].copy()
-                transit_edges = transit_edges.loc[transit_edges["modes"] != "wk"]
-                transit_edges = transit_edges.loc[transit_edges["lanes"] > 0]
-                logger.info("number of pools is %s", config.number_of_pools)
-                pool = mp.Pool(
-                    config.number_of_pools,
-                    init_transit_segment_pool,
-                    [
-                        transit_edges,
-                        network_data.gdf_TransitLines,
-                        network_data.gdf_TransitPoints,
-                    ],
-                )
-                results = pool.map(
-                    trace_transit_route,
-                    route_id_list,
-                )
-
-                results = [item for sublist in results for item in sublist]
-                #errors = [item for sublist in errors for item in sublist]
-                # for error in errors:
-                #     logger.warning(error)
-                # logger.info("Finished tracing transit routes")
-
-                pool.close()
-                pool.join()
-
-                transit_segments = pd.DataFrame(results)
-                logger.info("transit segments %s", len(transit_segments))
-
-                if len(transit_segments) > 1:
-                    test = ConfigureTransitSegments(
-                        time_period,
-                        transit_segments,
-                        network_data.gdf_TransitLines,
-                        model_links,
-                        config,
-                        logger,
-                    )
-                    transit_segments = test.configure()
-                else:
-                    logger.warning(
-                        "Warning: There are no transit segements to build transit routes!"
-                    )
-
-                if config.save_network_files:
-                    transit_segments.to_csv(
-                        os.path.join(dir, time_period + "_transit_segments.csv")
-                    )
+            transit_segments = trace_transit(
+                model_links,
+                network_data.gdf_TransitLines,
+                network_data.gdf_TransitPoints,
+                time_period,
+                config,
+                logger,
+            )
+            has_transit = transit_segments is not None
+            if has_transit and config.save_network_files:
+                write_transit_segments_csv(transit_segments, time_period, file_system)
 
             # Use AM network to create zone, park and ride, and transit stops files
             if time_period == "AM":
@@ -337,76 +289,22 @@ def build_network(configs_dir):
                 df.to_csv(file_system.build_file_dir/"transit_stops.csv", index=False
                 )
 
+            # TODO: bike slope is computed on the first period's links (again
+            # on later periods only while the result is empty) and joined by
+            # (i, j) to every period's links.
             if config.build_bike_network:  # Only run this once
                 # Only run this for one time period:
-                if len(bike_network) == 0:
-                    # Filter bikeable links (remove freeways, ramps, transit-only facilities, centroid connectors)
-                    bike_network = model_links[
-                        model_links["FacilityType"].isin(config.bike_facility_types)
-                    ]
-
-                    # Intersect elevation raster with all point features along each link
-                    logger.info("Elevation raster start")
-                    pts = point_query(bike_network, config.raster_file_path)
-                    # pts = np.array(
-                    #     point_query(bike_network, config["raster_file_path"])
-                    # )
-                    logger.info("Elevation raster done")
-                    elev_dict = {}
-
-                    for i in range(len(pts)):
-                        id = bike_network.iloc[i].id
-                        elev_dict[id] = np.array(pts[i])
-
-                    # Calculate slope between points for all links
-                    # Each link is composed of multiple points, depending on line geometry and length
-                    # Slope is calculated in direction of link & only considers increases in slope
-                    link_ids = bike_network["id"].tolist()
-                    bike_pool = mp.Pool(
-                        config.number_of_pools,
-                        init_pool,
-                        [bike_network, elev_dict, config],
-                    )
-                    avg_upslope = bike_pool.map(
-                        calc_slope_parallel,
-                        link_ids,
-                    )
-
-                    bike_pool.close()
-                    bike_pool.join()
-
-                    # Slope is the average increase in slope across the link (upslope)
-                    bike_network["upslp"] = avg_upslope
-
-                    logger.info("Bike work done")
-
-                # Join slope to network
-                model_links = model_links.merge(
-                    bike_network[["i", "j", "upslp"]], on=["i", "j"], how="left"
-                )
-                model_links["upslp"] = model_links["upslp"].fillna(0)
+                if len(bike_slope) == 0:
+                    bike_slope = compute_bike_slope(model_links, config, logger)
+                model_links = finalize_links(model_links, bike_slope)
             else:
-                model_links["upslp"] = -1
-
-            model_links.rename(columns={"id": "link_id"}, inplace=True)
+                model_links = finalize_links(model_links, None)
 
             if config.save_network_files:
-                # using pyogrio driver was causing an error here.
-                # but need to use it earlier to import from file gdb.
-                gpd.options.io_engine = "fiona"
-
-                model_nodes.to_file(file_system.shapefile_dir/time_period/f"{time_period}_junctions.shp",
-                    driver="ESRI Shapefile",
-                )
-
-                model_links.reset_index(drop=True, inplace=True)
-                model_links.to_file(file_system.shapefile_dir/time_period/f"{time_period}_edges.shp",
-                    driver="ESRI Shapefile",
-                )
-                
+                write_period_shapefiles(model_links, model_nodes, time_period, file_system)
 
             if config.create_emme_network:
-                if route_id_list:
+                if has_transit:
                     model_nodes["invt"] = 1
                     model_nodes["wait"] = 2
                     model_nodes["hdwfr"] = 0.5
@@ -444,7 +342,7 @@ def build_network(configs_dir):
                 
                 my_project.export_base_network(path)
 
-                if route_id_list:
+                if has_transit:
                     path = file_system.transit_dir/f"{time_period.lower()}_transit.in"
                     my_project.export_transit(path)
 
@@ -455,7 +353,7 @@ def build_network(configs_dir):
 
                 my_project.export_extra_attributes(["LINK"], path)
                 my_project.export_extra_attributes(["NODE"], path)
-                if route_id_list:
+                if has_transit:
                     my_project.export_extra_attributes(["TRANSIT_LINE"], path)
 
                 path = file_system.shape_dir/f"{time_period.lower()}_shape.in"
