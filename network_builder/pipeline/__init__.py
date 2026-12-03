@@ -25,6 +25,7 @@ def _default_stage_lists():
     from network_builder.pipeline import stages as s
 
     run_stages = [
+        s.ValidateInputsStage(),
         s.FlagProjectEdgesStage(),
         s.FilterInServiceEdgesStage(),
         s.ThinNetworkStage(),

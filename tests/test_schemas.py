@@ -1,0 +1,92 @@
+"""Tests for the schema package: the inheritance chain and validate_table."""
+
+import logging
+
+import pytest
+
+gpd = pytest.importorskip("geopandas")
+from shapely.geometry import Point  # noqa: E402
+
+import pandera.errors as pa_errors  # noqa: E402
+
+from network_builder import schemas as S  # noqa: E402
+
+
+def added(child, parent):
+    return [c for c in S.schema_columns(child) if c not in S.schema_columns(parent)]
+
+
+def test_each_edge_schema_adds_only_its_stage_columns():
+    assert added(S.ScenarioEdges, S.Edges) == ["projRteID"]
+    assert added(S.ThinnedEdges, S.ScenarioEdges) == ["NewINode", "NewJNode"]
+    assert added(S.HOVFlaggedEdges, S.ThinnedEdges) == ["is_hov", "is_managed"]
+    assert added(S.HOVEdges, S.HOVFlaggedEdges) == []
+    assert added(S.ThinnedJunctions, S.Junctions) == ["ScenarioNodeID"]
+
+
+def test_link_family():
+    assert added(S.WeightedLinks, S.ModelLinks) == ["weight"]
+    final = S.schema_columns(S.FinalLinks)
+    assert "link_id" in final and "id" not in final and "upslp" in final
+
+
+def test_schema_columns_includes_inherited_fields_and_geometry():
+    cols = S.schema_columns(S.ThinnedEdges)
+    assert {"PSRCEdgeID", "projRteID", "NewINode", "geometry"} <= set(cols)
+
+
+def test_metadata_kept():
+    directional = S.columns_with(S.Edges, "directional")
+    assert "IJLanesGPAM" in directional and "PSRCEdgeID" not in directional
+    assert "FacilityType" in S.columns_with(S.Edges, "thin_compare")
+
+
+def junctions(ids):
+    return gpd.GeoDataFrame(
+        {
+            "PSRCjunctID": [1.0, 2.0],
+            "JunctionType": [0.0, 10.0],
+            "EMME2nodeID": [None, 5.0],
+            "P_RStalls": [None, None],
+            "ScenarioNodeID": ids,
+        },
+        geometry=[Point(0, 0), Point(1, 1)],
+    )
+
+
+def test_validate_table_valid_returns_none(tmp_path):
+    df = junctions([10.0, 11.0])
+    assert S.validate_table(S.ThinnedJunctions, df, "x", "warn", None, tmp_path) is None
+    assert not list(tmp_path.iterdir())
+
+
+def test_warn_logs_writes_failures_and_leaves_df_unchanged(tmp_path, caplog):
+    df = junctions([10.0, 10.0])  # duplicate ScenarioNodeID
+    before = df.copy()
+    logger = logging.getLogger("test_schemas")
+    with caplog.at_level(logging.WARNING, logger="test_schemas"):
+        failures = S.validate_table(
+            S.ThinnedJunctions, df, "03_thin__junctions", "warn", logger, tmp_path
+        )
+    assert failures is not None and len(failures) == 2
+    assert (tmp_path / "03_thin__junctions.csv").exists()
+    assert len(caplog.records) == 1  # one line per failing check
+    assert "ScenarioNodeID field_uniqueness failed for 2 row(s)" in caplog.text
+    assert df.equals(before) and df.ScenarioNodeID.dtype == "float64"  # not coerced
+
+
+def test_missing_columns_logged_by_name(tmp_path, caplog):
+    df = junctions([10.0, 11.0]).drop(columns=["JunctionType", "P_RStalls"])
+    logger = logging.getLogger("test_schemas")
+    with caplog.at_level(logging.WARNING, logger="test_schemas"):
+        S.validate_table(S.ThinnedJunctions, df, "x", "warn", logger, tmp_path)
+    assert "2 missing column(s): JunctionType, P_RStalls" in caplog.text
+
+
+def test_error_raises_and_off_skips(tmp_path):
+    df = junctions([10.0, 10.0])
+    with pytest.raises(pa_errors.SchemaErrors):
+        S.validate_table(S.ThinnedJunctions, df, "x", "error", None, tmp_path)
+    assert S.validate_table(S.ThinnedJunctions, df, "y", "off", None, tmp_path) is None
+    with pytest.raises(ValueError):
+        S.validate_table(S.ThinnedJunctions, df, "z", "loud", None, tmp_path)

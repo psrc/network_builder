@@ -27,7 +27,8 @@ dependencies = [
     "networkx>=3.5",
     "numpy==1.26.2",
     "rasterstats>=0.20.0",
-    "pymssql>=2.3.8"
+    "pymssql>=2.3.8",
+    "pandera[geopandas]>=0.36"
 
 ]
 

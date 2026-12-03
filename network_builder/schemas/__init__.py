@@ -1,0 +1,69 @@
+"""Pandera schemas for the tables passed between pipeline stages.
+
+Each schema subclasses the one before it and adds only the columns its
+stage adds (see the module docstrings). All use coerce=True and
+strict=False: declared columns are required, extra columns are allowed.
+"""
+
+from network_builder.schemas.am_tables import Headways, ParkRideNodes, TazIndex, TransitStops
+from network_builder.schemas.edges import (
+    Edges,
+    HOVEdges,
+    HOVFlaggedEdges,
+    ScenarioEdges,
+    ThinnedEdges,
+    WeaveEdges,
+)
+from network_builder.schemas.inputs import (
+    InputJunctions,
+    ProjectRoutes,
+    TransitLines,
+    TransitPoints,
+    TransRefEdges,
+    TurnMovements,
+)
+from network_builder.schemas.junctions import HOVJunctions, Junctions, ThinnedJunctions
+from network_builder.schemas.links import (
+    FinalLinks,
+    ModelLinks,
+    ModelNodes,
+    ModelTurns,
+    TransitSegments,
+    WeightedLinks,
+)
+from network_builder.schemas.validate import validate_table
+
+# NetworkData attribute -> schema, validated by stage 00_validate_inputs.
+INPUT_SCHEMAS = {
+    "gdf_TransRefEdges": TransRefEdges,
+    "gdf_Junctions": InputJunctions,
+    "gdf_TurnMovements": TurnMovements,
+    "gdf_TransitLines": TransitLines,
+    "gdf_TransitPoints": TransitPoints,
+    "gdf_ProjectRoutes": ProjectRoutes,
+}
+
+
+def schema_columns(model):
+    """Column names of a schema, inherited fields included, in order."""
+    return list(model.to_schema().columns)
+
+
+def columns_with(model, key):
+    """Columns whose metadata has a true value for key (e.g. "directional")."""
+    return [
+        name
+        for name, column in model.to_schema().columns.items()
+        if (column.metadata or {}).get(key)
+    ]
+
+
+__all__ = [
+    "Edges", "ScenarioEdges", "ThinnedEdges", "HOVFlaggedEdges", "HOVEdges", "WeaveEdges",
+    "Junctions", "ThinnedJunctions", "HOVJunctions",
+    "ModelLinks", "WeightedLinks", "FinalLinks", "ModelNodes", "ModelTurns", "TransitSegments",
+    "TazIndex", "ParkRideNodes", "Headways", "TransitStops",
+    "TransRefEdges", "InputJunctions", "TurnMovements", "TransitLines", "TransitPoints",
+    "ProjectRoutes",
+    "INPUT_SCHEMAS", "schema_columns", "columns_with", "validate_table",
+]
