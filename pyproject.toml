@@ -42,3 +42,9 @@ zip-safe = false
 
 [tool.setuptools.packages.find]
 include = ["network_builder*"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
