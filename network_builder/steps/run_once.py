@@ -12,8 +12,14 @@ from network_builder.core.thin_network import ThinNetwork
 # Scenario edges
 # --------------------------------------------------------------------------- #
 def select_scenario_edges(network_data, config, logger):
-    """Return the edges in the scenario: updated from projects, or filtered
-    by InServiceDate/ActiveLink when projects are off."""
+    """Return the edges in the scenario.
+
+    With config.update_network_from_projects, wraps FlagNetworkFromProjects:
+    edges covered by projects get the project's attributes and
+    "projRteID" (the updating project's id). Otherwise keeps edges with
+    InServiceDate <= model_year and 0 < ActiveLink != 999, and adds
+    "projRteID" = 0.
+    """
     if config.update_network_from_projects:
         logger.info("Start updating network from projects")
         flagged_network = FlagNetworkFromProjects(
@@ -88,7 +94,18 @@ def nodes_to_retain(edges, config, network_data):
 def thin_network(edges, network_data, config, logger):
     """Merge chains of edges through nodes that are not retained.
 
-    Returns (thinned_edges, thinned_junctions).
+    Retained nodes: turn-movement nodes, centroids (<= max_zone_number),
+    transit stop nodes, junctions with JunctionType 10, and the ends of
+    tolled edges. Only nodes with exactly two incident edges are thinned.
+
+    Returns (thinned_edges, thinned_junctions):
+      thinned_edges     - keeps intermediate_keep_columns + dir_columns +
+                          dir_toll_columns; merged edges get the combined
+                          geometry and new INode/JNode. Adds "NewINode",
+                          "NewJNode" (scenario node ids).
+      thinned_junctions - junctions at the ends of thinned edges. Adds
+                          "ScenarioNodeID" (EMME2nodeID if > 0, else
+                          PSRCjunctID + node_offset).
     """
     logger.info("Start network thinning")
     start_edge_count = len(edges)
@@ -116,6 +133,12 @@ def build_turns(edges, turn_movements, config, logger):
     """Return turn movements with i/j/k scenario node ids.
 
     Turns whose from or to edge is not in ``edges`` are logged and dropped.
+
+    Returns the turn_movements columns plus, in front:
+      "turn_id" - TurnID
+      "i_node"  - (int) far end of the from-edge from the junction
+      "j_node"  - (int) PSRCJunctID + node_offset
+      "k_node"  - (int) far end of the to-edge from the junction
     """
     assert edges["PSRCEdgeID"].is_unique, (
         "PSRCEdgeID must be unique in scenario_edges to build turns"
@@ -166,10 +189,16 @@ def build_hov_system(edges, junctions, config, logger):
     """Flag HOV edges and build the managed-lane system.
 
     Returns a dict of plain tables:
-      "edges"           - input edges with is_hov and is_managed (=0) added
-      "hov_edges"       - shifted HOV/managed edges (all periods)
-      "hov_junctions"   - shifted junctions at the ends of HOV edges
-      "hov_weave_edges" - edges connecting GP junctions to HOV junctions
+      "edges"           - input edges. Adds "is_hov" (1 if any *LanesHOV*
+                          column > 0, else 0) and "is_managed" (= 0).
+      "hov_edges"       - copies of the is_hov edges, geometry shifted by
+                          hov_shift_dist. Sets "is_managed" = 1; changes
+                          "NewINode"/"NewJNode" to the HOV junction ids.
+      "hov_junctions"   - junctions at the ends of HOV edges, geometry
+                          shifted. Changes "ScenarioNodeID" to new ids
+                          above the current maximum.
+      "hov_weave_edges" - links from each GP junction to its HOV junction
+                          ("NewINode" GP end, "NewJNode" HOV end).
     """
     edges = edges.copy()
     # flag links that are HOV

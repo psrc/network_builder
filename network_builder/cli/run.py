@@ -18,7 +18,6 @@ from network_builder.core.emme_utilities import EmmeProject
 from network_builder.core.emme_utilities import EmmeNetwork
 from network_builder.utils.validate_settings import ValidateSettings
 from network_builder.utils.validate_settings import ValidateTableSettings
-from network_builder.core.scenario_links import BuildScenarioLinks
 from network_builder.core.transit_segments import ConfigureTransitSegments
 from network_builder.utils.file_system import FileSystem
 from network_builder.core.zone_inputs import BuildZoneInputs
@@ -30,6 +29,11 @@ from network_builder.core.transit_segments_parallel import (
     trace_transit_route,
 )
 from network_builder.core.bike_network_parallel import calc_slope_parallel, init_pool
+from network_builder.steps.period import (
+    add_link_weight,
+    assemble_period_network,
+    build_model_links,
+)
 from network_builder.steps.run_once import (
     build_hov_system,
     build_turns,
@@ -121,6 +125,10 @@ def build_network(configs_dir):
 
     network_data = NetworkData(config, tables_config)
     logger.info("Finished data import")
+    # Scenario node id of each transit stop; used when tracing transit routes.
+    network_data.gdf_TransitPoints["NewNodeID"] = (
+        network_data.gdf_TransitPoints.PSRCJunctID + config.node_offset
+    )
 
     if config.output_crs:
         crs = config.output_crs
@@ -135,6 +143,9 @@ def build_network(configs_dir):
         scenario_edges, network_data.gdf_TurnMovements, config, logger
     )
 
+    # TODO: everything from the HOV system onward (per-period networks, build
+    # files, shapefiles, transit segments) only runs when create_emme_network
+    # is true, even the outputs that do not need Emme.
     if config.create_emme_network:
         logger.info("creating emme bank")
         create_emme_bank(file_system, config)
@@ -152,65 +163,14 @@ def build_network(configs_dir):
         for time_period in config.time_periods:
             dir = file_system.shapefile_dir/f"{time_period}"
             file_system.create_directory([dir])
-        
-            # get hov edges & junctions that are in this time period
-            ij_field_name = "IJLanesHOV" + time_period
-            ji_field_name = "JILanesHOV" + time_period
-            # Get edges that have an hov attribute for this time period
-            hov_edges = hov_tables["hov_edges"][
-                (hov_tables["hov_edges"][ij_field_name] > 0)
-                | (hov_tables["hov_edges"][ji_field_name] > 0)
-            ]
-            hov_junction_list = list(
-                set(hov_edges.NewINode.tolist() + hov_edges.NewJNode.tolist())
+
+            tod_edges, tod_junctions = assemble_period_network(
+                scenario_edges, scenario_junctions, hov_tables, time_period, crs
             )
-            hov_junctions = hov_tables["hov_junctions"][
-                hov_tables["hov_junctions"].ScenarioNodeID.isin(hov_junction_list)
-            ]
-
-            hov_weave_edges = hov_tables["hov_weave_edges"][
-                (hov_tables["hov_weave_edges"].NewINode.isin(hov_junction_list))
-                | (hov_tables["hov_weave_edges"].NewJNode.isin(hov_junction_list))
-            ]
-
-            # test = BuildHOVSystem(scenario_edges, scenario_junctions, time_period, config)
-            tod_edges = pd.concat([scenario_edges, pd.DataFrame(hov_weave_edges)])
-            tod_edges = pd.concat(
-                [tod_edges, pd.DataFrame(hov_edges)],
+            model_links, model_nodes = build_model_links(
+                tod_edges, tod_junctions, time_period, config, logger
             )
-            # need to reset so we dont have duplicate index values
-            tod_edges.reset_index(inplace=True)
-            tod_edges.crs = crs
-
-            tod_junctions = pd.concat([scenario_junctions, hov_junctions])
-            tod_junctions.reset_index(inplace=True)
-            tod_junctions.crs = crs
-
-            test = BuildScenarioLinks(
-                tod_edges,
-                tod_junctions,
-                time_period,
-                config,
-                logger,
-                config.reversibles[time_period][0],
-                config.reversibles[time_period][1],
-            )
-            model_links = test.full_network
-            dupes = model_links.loc[model_links["id"].duplicated(keep=False), "id"].unique()
-            if len(dupes):
-                logger.error("Duplicate links in %s: %s", time_period, ",".join(map(str, dupes)))
-
-            model_nodes = test.junctions
-
-            # Do Transit Stuff here
-            network_data.gdf_TransitPoints["NewNodeID"] = (
-                network_data.gdf_TransitPoints.PSRCJunctID + config.node_offset
-            )
-            model_links["weight"] = np.where(
-                model_links["is_managed"] == 1,
-                0.5 * model_links.length,
-                model_links.length,
-            )
+            model_links = add_link_weight(model_links)
 
             route_id_list = network_data.gdf_TransitLines.loc[
                 network_data.gdf_TransitLines["Headway_" + time_period] > 0
