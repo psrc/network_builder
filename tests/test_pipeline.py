@@ -18,8 +18,9 @@ class Recorder(Stage):
     def __init__(self, name, scope="run", requires=(), produces=(), when=None, calls=None):
         self.name = name
         self.scope = scope
-        self.requires = list(requires)
-        self.produces = list(produces)
+        # {attribute: schema}; a list means no schemas
+        self.requires = requires if isinstance(requires, dict) else dict.fromkeys(requires)
+        self.produces = produces if isinstance(produces, dict) else dict.fromkeys(produces)
         self._when = when
         self.calls = calls if calls is not None else []
 

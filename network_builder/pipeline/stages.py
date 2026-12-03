@@ -11,7 +11,24 @@ from __future__ import annotations
 
 from network_builder.core.emme_utilities import EmmeProject
 from network_builder.pipeline.stage import Stage
-from network_builder.schemas import INPUT_SCHEMAS, validate_table
+from network_builder.schemas import (
+    INPUT_SCHEMAS,
+    FinalLinks,
+    Headways,
+    HOVFlaggedEdges,
+    ModelLinks,
+    ModelNodes,
+    ModelTurns,
+    ParkRideNodes,
+    ScenarioEdges,
+    TazIndex,
+    ThinnedEdges,
+    ThinnedJunctions,
+    TransitSegments,
+    TransitStops,
+    WeightedLinks,
+    validate_table,
+)
 from network_builder.steps.once_from_am import (
     build_headways,
     build_transit_stops,
@@ -77,7 +94,7 @@ class ValidateInputsStage(Stage):
     """Validate the NetworkData input tables (warn or raise; changes nothing)."""
 
     name = "00_validate_inputs"
-    requires = ["network_data"]
+    requires = {"network_data": None}
 
     def run(self, ctx, period_state=None):
         mode = getattr(ctx.config, "schema_validation", "warn")
@@ -93,8 +110,8 @@ class ValidateInputsStage(Stage):
 
 class FlagProjectEdgesStage(Stage):
     name = "01_flag_project_edges"
-    requires = ["network_data"]
-    produces = ["edges"]
+    requires = {"network_data": None}
+    produces = {"edges": ScenarioEdges}
 
     def enabled(self, ctx, period=None):
         return bool(ctx.config.update_network_from_projects)
@@ -105,8 +122,8 @@ class FlagProjectEdgesStage(Stage):
 
 class FilterInServiceEdgesStage(Stage):
     name = "02_filter_in_service_edges"
-    requires = ["network_data"]
-    produces = ["edges"]
+    requires = {"network_data": None}
+    produces = {"edges": ScenarioEdges}
 
     def enabled(self, ctx, period=None):
         return not ctx.config.update_network_from_projects
@@ -117,8 +134,8 @@ class FilterInServiceEdgesStage(Stage):
 
 class ThinNetworkStage(Stage):
     name = "03_thin_network"
-    requires = ["edges", "network_data"]
-    produces = ["edges", "junctions"]
+    requires = {"edges": ScenarioEdges, "network_data": None}
+    produces = {"edges": ThinnedEdges, "junctions": ThinnedJunctions}
 
     def run(self, ctx, period_state=None):
         ctx.edges, ctx.junctions = thin_network(
@@ -128,8 +145,8 @@ class ThinNetworkStage(Stage):
 
 class BuildTurnsStage(Stage):
     name = "04_build_turns"
-    requires = ["edges", "network_data"]
-    produces = ["turns"]
+    requires = {"edges": ThinnedEdges, "network_data": None}
+    produces = {"turns": ModelTurns}
 
     def run(self, ctx, period_state=None):
         ctx.turns = build_turns(
@@ -139,8 +156,8 @@ class BuildTurnsStage(Stage):
 
 class CreateEmmeBankStage(EmmeNetworkStage):
     name = "05_create_emme_bank"
-    requires = ["file_system"]
-    produces = ["emme_project"]
+    requires = {"file_system": None}
+    produces = {"emme_project": None}
 
     def run(self, ctx, period_state=None):
         ctx.logger.info("creating emme bank")
@@ -152,8 +169,8 @@ class CreateEmmeBankStage(EmmeNetworkStage):
 
 class BuildHovSystemStage(EmmeNetworkStage):
     name = "06_build_hov_system"
-    requires = ["edges", "junctions"]
-    produces = ["hov_tables", "edges"]
+    requires = {"edges": ThinnedEdges, "junctions": ThinnedJunctions}
+    produces = {"hov_tables": None, "edges": HOVFlaggedEdges}
 
     def run(self, ctx, period_state=None):
         ctx.hov_tables = build_hov_system(ctx.edges, ctx.junctions, ctx.config, ctx.logger)
@@ -168,7 +185,7 @@ class PreparePeriodDirStage(EmmeNetworkStage):
 
     name = "10_prepare_period_dir"
     scope = "period"
-    requires = ["file_system"]
+    requires = {"file_system": None}
 
     def run(self, ctx, period_state=None):
         period_dir = ctx.file_system.shapefile_dir/f"{period_state.time_period}"
@@ -178,8 +195,9 @@ class PreparePeriodDirStage(EmmeNetworkStage):
 class AssemblePeriodNetworkStage(EmmeNetworkStage):
     name = "11_assemble_period_network"
     scope = "period"
-    requires = ["edges", "junctions", "hov_tables"]
-    produces = ["tod_edges", "tod_junctions"]
+    requires = {"edges": HOVFlaggedEdges, "junctions": ThinnedJunctions, "hov_tables": None}
+    # tod_edges mixes edge, weave and HOV rows: no one schema fits them.
+    produces = {"tod_edges": None, "tod_junctions": ThinnedJunctions}
 
     def run(self, ctx, period_state=None):
         period_state.tod_edges, period_state.tod_junctions = assemble_period_network(
@@ -190,8 +208,8 @@ class AssemblePeriodNetworkStage(EmmeNetworkStage):
 class BuildModelLinksStage(EmmeNetworkStage):
     name = "12_build_model_links"
     scope = "period"
-    requires = ["tod_edges", "tod_junctions"]
-    produces = ["model_links", "model_nodes"]
+    requires = {"tod_edges": None, "tod_junctions": ThinnedJunctions}
+    produces = {"model_links": ModelLinks, "model_nodes": ModelNodes}
 
     def run(self, ctx, period_state=None):
         period_state.model_links, period_state.model_nodes = build_model_links(
@@ -206,8 +224,8 @@ class BuildModelLinksStage(EmmeNetworkStage):
 class AddLinkWeightStage(EmmeNetworkStage):
     name = "13_add_link_weight"
     scope = "period"
-    requires = ["model_links"]
-    produces = ["model_links"]
+    requires = {"model_links": ModelLinks}
+    produces = {"model_links": WeightedLinks}
 
     def run(self, ctx, period_state=None):
         period_state.model_links = add_link_weight(period_state.model_links)
@@ -219,8 +237,8 @@ class TraceTransitStage(EmmeNetworkStage):
 
     name = "14_trace_transit"
     scope = "period"
-    requires = ["model_links", "network_data"]
-    produces = ["transit_segments"]
+    requires = {"model_links": WeightedLinks, "network_data": None}
+    produces = {"transit_segments": TransitSegments}
 
     def when(self, ctx, period=None):
         return period_has_routes(ctx, period)
@@ -239,7 +257,7 @@ class TraceTransitStage(EmmeNetworkStage):
 class WriteTransitSegmentsStage(EmmeNetworkStage):
     name = "15_write_transit_segments_csv"
     scope = "period"
-    requires = ["transit_segments"]
+    requires = {"transit_segments": TransitSegments}
 
     def when(self, ctx, period=None):
         return bool(ctx.config.save_network_files) and period_has_routes(ctx, period)
@@ -261,8 +279,8 @@ class AmOnlyStage(EmmeNetworkStage):
 
 class BuildZoneTablesStage(AmOnlyStage):
     name = "16_build_zone_tables"
-    requires = ["model_nodes", "network_data"]
-    produces = ["taz_index", "p_r_nodes", "fare_zones"]
+    requires = {"model_nodes": ModelNodes, "network_data": None}
+    produces = {"taz_index": TazIndex, "p_r_nodes": ParkRideNodes, "fare_zones": None}
 
     def run(self, ctx, period_state=None):
         ctx.taz_index, ctx.p_r_nodes, ctx.fare_zones = build_zone_tables(
@@ -272,7 +290,7 @@ class BuildZoneTablesStage(AmOnlyStage):
 
 class WriteZoneFilesStage(AmOnlyStage):
     name = "17_write_zone_files"
-    requires = ["taz_index", "p_r_nodes", "fare_zones"]
+    requires = {"taz_index": TazIndex, "p_r_nodes": ParkRideNodes, "fare_zones": None}
 
     def run(self, ctx, period_state=None):
         write_zone_files(ctx.taz_index, ctx.p_r_nodes, ctx.fare_zones, ctx.file_system)
@@ -280,8 +298,8 @@ class WriteZoneFilesStage(AmOnlyStage):
 
 class BuildHeadwaysStage(AmOnlyStage):
     name = "18_build_headways"
-    requires = ["network_data"]
-    produces = ["headways"]
+    requires = {"network_data": None}
+    produces = {"headways": Headways}
 
     def run(self, ctx, period_state=None):
         ctx.headways = build_headways(ctx.network_data, ctx.config, ctx.logger)
@@ -289,7 +307,7 @@ class BuildHeadwaysStage(AmOnlyStage):
 
 class WriteHeadwaysStage(AmOnlyStage):
     name = "19_write_headways"
-    requires = ["headways"]
+    requires = {"headways": Headways}
 
     def run(self, ctx, period_state=None):
         write_headways(ctx.headways, ctx.file_system)
@@ -297,8 +315,8 @@ class WriteHeadwaysStage(AmOnlyStage):
 
 class BuildTransitStopsStage(AmOnlyStage):
     name = "20_build_transit_stops"
-    requires = ["network_data"]
-    produces = ["transit_stops"]
+    requires = {"network_data": None}
+    produces = {"transit_stops": TransitStops}
 
     def run(self, ctx, period_state=None):
         ctx.transit_stops = build_transit_stops(ctx.network_data, ctx.config)
@@ -306,7 +324,7 @@ class BuildTransitStopsStage(AmOnlyStage):
 
 class WriteTransitStopsStage(AmOnlyStage):
     name = "21_write_transit_stops"
-    requires = ["transit_stops"]
+    requires = {"transit_stops": TransitStops}
 
     def run(self, ctx, period_state=None):
         write_transit_stops(ctx.transit_stops, ctx.file_system)
@@ -319,8 +337,8 @@ class ComputeBikeSlopeStage(EmmeNetworkStage):
 
     name = "22_compute_bike_slope"
     scope = "period"
-    requires = ["model_links"]
-    produces = ["bike_slope"]
+    requires = {"model_links": WeightedLinks}
+    produces = {"bike_slope": None}
 
     def when(self, ctx, period=None):
         not_computed = ctx.bike_slope is None or len(ctx.bike_slope) == 0
@@ -333,8 +351,8 @@ class ComputeBikeSlopeStage(EmmeNetworkStage):
 class FinalizeLinksStage(EmmeNetworkStage):
     name = "23_finalize_links"
     scope = "period"
-    requires = ["model_links"]
-    produces = ["model_links"]
+    requires = {"model_links": WeightedLinks}
+    produces = {"model_links": FinalLinks}
 
     def run(self, ctx, period_state=None):
         bike_slope = ctx.bike_slope if ctx.config.build_bike_network else None
@@ -344,7 +362,7 @@ class FinalizeLinksStage(EmmeNetworkStage):
 class WritePeriodShapefilesStage(EmmeNetworkStage):
     name = "24_write_period_shapefiles"
     scope = "period"
-    requires = ["model_links", "model_nodes"]
+    requires = {"model_links": FinalLinks, "model_nodes": ModelNodes}
 
     def when(self, ctx, period=None):
         return bool(ctx.config.save_network_files)
@@ -361,7 +379,13 @@ class WritePeriodShapefilesStage(EmmeNetworkStage):
 class LoadEmmePeriodStage(EmmeNetworkStage):
     name = "25_load_emme_period"
     scope = "period"
-    requires = ["emme_project", "model_links", "model_nodes", "turns", "network_data"]
+    requires = {
+        "emme_project": None,
+        "model_links": FinalLinks,
+        "model_nodes": ModelNodes,
+        "turns": ModelTurns,
+        "network_data": None,
+    }
 
     def run(self, ctx, period_state=None):
         load_emme_period(
@@ -381,7 +405,7 @@ class LoadEmmePeriodStage(EmmeNetworkStage):
 class ExportBuildFilesStage(EmmeNetworkStage):
     name = "26_export_build_files"
     scope = "period"
-    requires = ["emme_project"]
+    requires = {"emme_project": None}
 
     def when(self, ctx, period=None):
         return bool(ctx.config.export_build_files)

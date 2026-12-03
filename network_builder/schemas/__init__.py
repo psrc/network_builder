@@ -43,6 +43,16 @@ INPUT_SCHEMAS = {
     "gdf_ProjectRoutes": ProjectRoutes,
 }
 
+# Dicts of tables (declared with schema None on a stage), validated per key.
+KEYED_SCHEMAS = {
+    # hov_tables["edges"] is ctx.edges, validated as such (HOVFlaggedEdges).
+    "hov_tables": {
+        "hov_edges": HOVEdges,
+        "hov_junctions": HOVJunctions,
+        "hov_weave_edges": WeaveEdges,
+    },
+}
+
 
 def schema_columns(model):
     """Column names of a schema, inherited fields included, in order."""
@@ -65,5 +75,5 @@ __all__ = [
     "TazIndex", "ParkRideNodes", "Headways", "TransitStops",
     "TransRefEdges", "InputJunctions", "TurnMovements", "TransitLines", "TransitPoints",
     "ProjectRoutes",
-    "INPUT_SCHEMAS", "schema_columns", "columns_with", "validate_table",
+    "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "validate_table",
 ]

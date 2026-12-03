@@ -39,13 +39,13 @@ def test_scopes():
 
 def test_run_stages_only_use_context_attributes():
     for stage in RUN_STAGES:
-        for name in stage.requires + stage.produces:
+        for name in list(stage.requires) + list(stage.produces):
             assert name in CONTEXT_FIELDS, f"{stage.name}: unknown attribute {name}"
 
 
 def test_period_stages_use_known_attributes():
     for stage in PERIOD_STAGES:
-        for name in stage.requires + stage.produces:
+        for name in list(stage.requires) + list(stage.produces):
             assert name in CONTEXT_FIELDS | PERIOD_FIELDS, f"{stage.name}: unknown attribute {name}"
 
 
@@ -55,6 +55,14 @@ def test_every_requirement_is_a_service_or_produced_earlier():
         missing = [n for n in stage.requires if n not in available]
         assert not missing, f"{stage.name} requires {missing} before any stage produces them"
         available.update(stage.produces)
+
+
+def test_declared_schemas_are_dataframe_models_or_none():
+    from pandera.api.dataframe.model import DataFrameModel
+
+    for stage in RUN_STAGES + PERIOD_STAGES:
+        for name, schema in {**stage.requires, **stage.produces}.items():
+            assert schema is None or issubclass(schema, DataFrameModel), (stage.name, name)
 
 
 def test_default_pipeline_describe_matches_lists():

@@ -1,4 +1,10 @@
-"""Runs pipeline stages in order over a BuildContext."""
+"""Runs pipeline stages in order over a BuildContext.
+
+After each stage the tables it produces are validated against the schemas
+it declares (config.schema_validation: "off", "warn" or "error"). The
+first stage to run also has its inputs validated. Validation never
+changes the tables.
+"""
 
 from __future__ import annotations
 
@@ -34,6 +40,7 @@ class Pipeline:
     # ------------------------------------------------------------------ #
     def run(self, ctx):
         """Run every enabled stage. Returns ctx."""
+        self._first_stage_ran = False
         for stage in self.run_stages:
             self._run_stage(stage, ctx, None)
         for time_period in ctx.config.time_periods:
@@ -52,7 +59,7 @@ class Pipeline:
             {
                 "name": s.name,
                 "scope": s.scope,
-                "requires": list(s.requires),
+                "requires": list(s.requires),  # attribute names
                 "produces": list(s.produces),
             }
             for s in self.run_stages + self.period_stages
@@ -75,6 +82,12 @@ class Pipeline:
                     f"Stage {label} requires '{name}', but it is not set"
                 )
 
+        # Inputs are validated only for the first stage that runs: later
+        # stages' inputs were validated as the earlier stages' outputs.
+        if not getattr(self, "_first_stage_ran", True):
+            self._validate(stage, stage.requires, ctx, period_state)
+        self._first_stage_ran = True
+
         if logger is not None:
             logger.info("Stage %s started", label)
         start = datetime.datetime.now()
@@ -89,7 +102,39 @@ class Pipeline:
         if logger is not None:
             logger.info("Stage %s finished in %s", label, elapsed)
 
+        self._validate(stage, stage.produces, ctx, period_state)
+
         self.on_stage_complete(stage, ctx, period_state)
+
+    def _validate(self, stage, declared, ctx, period_state):
+        """Validate the tables in declared ({attribute: schema}) for stage."""
+        mode = getattr(ctx.config, "schema_validation", "warn")
+        if mode == "off" or not declared:
+            return
+        tables = []
+        for name, schema in declared.items():
+            value = self._get(stage, name, ctx, period_state)
+            if schema is not None:
+                tables.append((name, schema, value))
+            elif isinstance(value, dict):
+                from network_builder.schemas import KEYED_SCHEMAS
+
+                for key, key_schema in KEYED_SCHEMAS.get(name, {}).items():
+                    if value.get(key) is not None:
+                        tables.append((f"{name}.{key}", key_schema, value[key]))
+        if not tables:
+            return
+
+        from network_builder.schemas import validate_table
+
+        prefix = stage.name
+        if period_state is not None:
+            prefix = f"{stage.name}__{period_state.time_period}"
+        failures_dir = None
+        if getattr(ctx, "file_system", None) is not None:
+            failures_dir = ctx.file_system.log_dir / "schema_failures"
+        for label, schema, df in tables:
+            validate_table(schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir)
 
     @staticmethod
     def _get(stage, name, ctx, period_state):

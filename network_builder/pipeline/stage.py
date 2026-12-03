@@ -13,15 +13,20 @@ class Stage:
 
     name      stable, numbered id, e.g. "03_thin_network"
     scope     "run" (once per build) or "period" (once per time period)
-    requires  context / PeriodState attribute names that must be set before
-              the stage runs
-    produces  attribute names the stage must set
+    requires  {attribute: schema} for the context / PeriodState attributes
+              that must be set before the stage runs
+    produces  {attribute: schema} for the attributes the stage must set
+
+    A schema is a pandera DataFrameModel the table is validated against, or
+    None for attributes that are not a single DataFrame (services,
+    emme_project, the hov_tables dict, ...). Dicts of tables are validated
+    per key with schemas.KEYED_SCHEMAS.
     """
 
     name: str = ""
     scope: str = "run"
-    requires: list[str] = []
-    produces: list[str] = []
+    requires: dict[str, type | None] = {}
+    produces: dict[str, type | None] = {}
 
     def enabled(self, ctx, period=None) -> bool:
         """Whether the stage runs for this build (and period)."""
