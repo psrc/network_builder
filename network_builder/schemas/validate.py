@@ -22,6 +22,18 @@ def columns_with(model, key):
     ]
 
 
+def trim_to_schema(model, df):
+    """df without the columns model does not declare, in df's column order.
+
+    Returns df itself when there is nothing to drop. The index is kept.
+    """
+    keep = set(model.to_schema().columns)
+    columns = [c for c in df.columns if c in keep]
+    if len(columns) == len(df.columns):
+        return df
+    return df[columns]
+
+
 def _report_stops(model, df, failures, label, logger):
     """Log each failure on a stop_on_failure column; return how many."""
     stop_columns = columns_with(model, "stop_on_failure")

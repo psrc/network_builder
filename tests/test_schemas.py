@@ -48,6 +48,8 @@ def junctions(ids):
             "JunctionType": [0.0, 10.0],
             "EMME2nodeID": [None, 5.0],
             "P_RStalls": [None, None],
+            "Processing": [None, None],
+            "Modes": ["ashi", "ashi"],
             "ScenarioNodeID": ids,
         },
         geometry=[Point(0, 0), Point(1, 1)],
@@ -116,3 +118,25 @@ def test_lane_counts_stop_the_build_and_are_reported_by_edge_id(caplog):
     assert "Other greater_than_or_equal_to(0) failed for 1 row(s)" in caplog.text  # warning only
     # off still means no validation at all
     assert S.validate_table(Lanes, df, "x", "off", logger) is None
+
+
+def test_edges_schema_matches_config_keep_lists():
+    import yaml
+
+    config = yaml.safe_load(open("configs/hotspur_2050_asim_frozen/config.yaml"))
+    expected = set(
+        config["intermediate_keep_columns"] + config["dir_columns"] + config["dir_toll_columns"]
+    ) - {"projRteID"}
+    assert set(S.schema_columns(S.Edges)) == expected
+
+
+def test_trim_to_schema_keeps_declared_columns_in_df_order():
+    df = junctions([10.0, 11.0])
+    df["EditNotes"] = ["a", "b"]
+    df = df[["EditNotes", "ScenarioNodeID", "PSRCjunctID", "JunctionType", "EMME2nodeID",
+             "P_RStalls", "Processing", "Modes", "geometry"]]
+    trimmed = S.trim_to_schema(S.ThinnedJunctions, df)
+    assert list(trimmed.columns) == list(df.columns[1:])  # order kept, EditNotes gone
+    assert trimmed.index.equals(df.index)
+    assert isinstance(trimmed, gpd.GeoDataFrame)
+    assert S.trim_to_schema(S.ThinnedJunctions, trimmed) is trimmed  # nothing to drop

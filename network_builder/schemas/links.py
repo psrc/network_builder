@@ -17,9 +17,15 @@ from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 from pandera.typing.geopandas import GeoSeries
 
+from network_builder.schemas.inputs import TurnMovements
+
 
 class ModelLinks(DataFrameModel):
-    """One row per directed Emme link (12)."""
+    """One row per directed Emme link (12).
+
+    Columns: config emme_link_columns + additional_keep_columns + id, all
+    written to the edges shapefile.
+    """
 
     id: Series[str] = Field(description='Link id, "i-j"', nullable=False, unique=True, metadata={"key": True})
     i: Series[int] = Field(description="From node (Emme node id)", nullable=False)
@@ -43,6 +49,12 @@ class ModelLinks(DataFrameModel):
     bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True)
     FacilityType: Series[int] = Field(description="Facility type", nullable=False)
     PSRCEdgeID: Series[float] = Field(description="Source edge; null on weave links", nullable=True)
+    Processing: Series[float] = Field(description="Processing code", nullable=True)
+    projRteID: Series[float] = Field(description="Updating project; null on weave links", nullable=True)
+    CountID: Series[float] = Field(description="Count ID; null on weave links", nullable=True)
+    CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True)
+    CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True)
+    FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True)
     is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1])
     geometry: GeoSeries = Field(description="Link line geometry, in the link direction")
 
@@ -83,6 +95,7 @@ class ModelNodes(DataFrameModel):
     is_zone: Series[int] = Field(description="1 for zone centroids", nullable=False, isin=[0, 1])
     PSRCjunctID: Series[int] = Field(description="Source junction", nullable=False)
     P_RStalls: Series[float] = Field(description="Park-and-ride stalls", nullable=True)
+    Processing: Series[float] = Field(description="Processing code", nullable=True)
     lr_walk: Series[float] = Field(description="Emme node extra attribute; filled when loading Emme", nullable=True)
     hdwfr: Series[float] = Field(description="Emme node extra attribute; filled when loading Emme", nullable=True)
     wait: Series[float] = Field(description="Emme node extra attribute; filled when loading Emme", nullable=True)
@@ -94,17 +107,13 @@ class ModelNodes(DataFrameModel):
         strict = False
 
 
-class ModelTurns(DataFrameModel):
+class ModelTurns(TurnMovements):
     """Turn movements with Emme node ids (04)."""
 
     turn_id: Series[int] = Field(description="Turn id", nullable=False)
     i_node: Series[int] = Field(description="From node", nullable=False)
     j_node: Series[int] = Field(description="At node", nullable=False)
     k_node: Series[int] = Field(description="To node", nullable=False)
-
-    class Config:
-        coerce = True
-        strict = False
 
 
 class TransitSegments(DataFrameModel):

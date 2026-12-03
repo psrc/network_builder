@@ -28,24 +28,29 @@ ONEWAY_CODES = [0, 1, 2, 3]
 class Edges(DataFrameModel):
     """Edge columns used by the build, for AM, MD, PM, EV and NI.
 
-    Declared columns are required and non-nullable; other columns are
-    allowed (strict=False). Types are coerced before checks run.
+    These are config intermediate_keep_columns + dir_columns +
+    dir_toll_columns (projRteID is added by ScenarioEdges). Declared columns
+    are required and non-nullable; other columns are allowed when
+    validating (strict=False) but dropped after the stage (see
+    pipeline.runner). Types are coerced before checks run.
     """
 
     # ========== REQUIRED STATIC COLUMNS ==========
-    ID: Series[int] = Field(description="Unique edge identifier", metadata={"directional": False, "thin_compare": False})
     INode: Series[int] = Field(description="From node ID", metadata={"directional": False, "thin_compare": False})
     JNode: Series[int] = Field(description="To node ID", metadata={"directional": False, "thin_compare": False})
-    FacilityType: Series[str] = Field(description="Facility type", metadata={"directional": False, "thin_compare": True})
-    LinkType: Series[str] = Field(description="Link type", metadata={"directional": False, "thin_compare": True})
+    FacilityType: Series[int] = Field(description="Facility type; 99 marks an edge removed by a project", metadata={"directional": False, "thin_compare": True})
+    LinkType: Series[int] = Field(description="Link type (Emme link type)", metadata={"directional": False, "thin_compare": True})
     PSRCEdgeID: Series[int] = Field(description="PSRC edge ID", metadata={"directional": False, "thin_compare": False, "key": True}, nullable=False)
 
     # ========== ADDITIONAL STATIC COLUMNS ==========
-    NewFacilityType: Series[str] = Field(description="New facility type", metadata={"directional": False, "thin_compare": True}, nullable=False)
+    NewFacilityType: Series[int] = Field(description="New facility type (Emme ul3)", metadata={"directional": False, "thin_compare": True}, nullable=False)
     Oneway: Series[int] = Field(description="One-way indicator", metadata={"directional": False, "thin_compare": True}, nullable=False, isin=ONEWAY_CODES)
     CountID: Series[int] = Field(description="Count ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
     CountyID: Series[int] = Field(description="County ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
-    Processing: Series[str] = Field(description="Processing status", metadata={"directional": False, "thin_compare": True}, nullable=False)
+    Processing: Series[int] = Field(description="Processing code (external stations: Processing / 1000)", metadata={"directional": False, "thin_compare": True}, nullable=False)
+    Modes: Series[str] = Field(description="Allowed modes (Emme mode letters)", metadata={"directional": False, "thin_compare": False}, nullable=False)
+    CorridorID: Series[int] = Field(description="Corridor ID", metadata={"directional": False, "thin_compare": False}, nullable=False)
+    FGTS: Series[int] = Field(description="Freight and goods transportation system class", metadata={"directional": False, "thin_compare": False}, nullable=False)
 
     # ========== DIRECTIONAL - GP LANES ==========
     IJLanesGPAM: Series[float] = Field(description="IJ GP lanes - AM", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
@@ -76,52 +81,20 @@ class Edges(DataFrameModel):
     JIlanesGPadjust: Series[float] = Field(description="JI GP lanes adjustment", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - SPEED LIMITS ==========
-    IJSpeedLimitAM: Series[float] = Field(description="IJ speed limit - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJSpeedLimitMD: Series[float] = Field(description="IJ speed limit - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJSpeedLimitPM: Series[float] = Field(description="IJ speed limit - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJSpeedLimitEV: Series[float] = Field(description="IJ speed limit - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJSpeedLimitNI: Series[float] = Field(description="IJ speed limit - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JISpeedLimitAM: Series[float] = Field(description="JI speed limit - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JISpeedLimitMD: Series[float] = Field(description="JI speed limit - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JISpeedLimitPM: Series[float] = Field(description="JI speed limit - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JISpeedLimitEV: Series[float] = Field(description="JI speed limit - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JISpeedLimitNI: Series[float] = Field(description="JI speed limit - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    IJSpeedLimit: Series[float] = Field(description="IJ speed limit", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    JISpeedLimit: Series[float] = Field(description="JI speed limit", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - VD FUNCTION ==========
-    IJVDFuncAM: Series[int] = Field(description="IJ VD function - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJVDFuncMD: Series[int] = Field(description="IJ VD function - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJVDFuncPM: Series[int] = Field(description="IJ VD function - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJVDFuncEV: Series[int] = Field(description="IJ VD function - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJVDFuncNI: Series[int] = Field(description="IJ VD function - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIVDFuncAM: Series[int] = Field(description="JI VD function - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIVDFuncMD: Series[int] = Field(description="JI VD function - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIVDFuncPM: Series[int] = Field(description="JI VD function - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIVDFuncEV: Series[int] = Field(description="JI VD function - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIVDFuncNI: Series[int] = Field(description="JI VD function - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    IJVDFunc: Series[int] = Field(description="IJ volume-delay function", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    JIVDFunc: Series[int] = Field(description="JI volume-delay function", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - LANE CAPACITY GP ==========
-    IJLaneCapGPAM: Series[float] = Field(description="IJ lane capacity GP - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapGPMD: Series[float] = Field(description="IJ lane capacity GP - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapGPPM: Series[float] = Field(description="IJ lane capacity GP - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapGPEV: Series[float] = Field(description="IJ lane capacity GP - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapGPNI: Series[float] = Field(description="IJ lane capacity GP - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapGPAM: Series[float] = Field(description="JI lane capacity GP - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapGPMD: Series[float] = Field(description="JI lane capacity GP - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapGPPM: Series[float] = Field(description="JI lane capacity GP - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapGPEV: Series[float] = Field(description="JI lane capacity GP - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapGPNI: Series[float] = Field(description="JI lane capacity GP - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    IJLaneCapGP: Series[float] = Field(description="IJ GP lane capacity", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    JILaneCapGP: Series[float] = Field(description="JI GP lane capacity", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - LANE CAPACITY HOV ==========
-    IJLaneCapHOVAM: Series[float] = Field(description="IJ lane capacity HOV - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapHOVMD: Series[float] = Field(description="IJ lane capacity HOV - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapHOVPM: Series[float] = Field(description="IJ lane capacity HOV - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapHOVEV: Series[float] = Field(description="IJ lane capacity HOV - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    IJLaneCapHOVNI: Series[float] = Field(description="IJ lane capacity HOV - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapHOVAM: Series[float] = Field(description="JI lane capacity HOV - AM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapHOVMD: Series[float] = Field(description="JI lane capacity HOV - MD", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapHOVPM: Series[float] = Field(description="JI lane capacity HOV - PM", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapHOVEV: Series[float] = Field(description="JI lane capacity HOV - EV", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JILaneCapHOVNI: Series[float] = Field(description="JI lane capacity HOV - NI", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    IJLaneCapHOV: Series[float] = Field(description="IJ HOV lane capacity", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    JILaneCapHOV: Series[float] = Field(description="JI HOV lane capacity", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - SIDEWALKS ==========
     IJSideWalks: Series[float] = Field(description="IJ sidewalks", metadata={"directional": True, "thin_compare": True}, nullable=False)
@@ -132,8 +105,8 @@ class Edges(DataFrameModel):
     JIBikeLanes: Series[float] = Field(description="JI bike lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
 
     # ========== DIRECTIONAL - BIKE TYPE ==========
-    IJBikeType: Series[str] = Field(description="IJ bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
-    JIBikeType: Series[str] = Field(description="JI bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    IJBikeType: Series[int] = Field(description="IJ bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    JIBikeType: Series[int] = Field(description="JI bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - TRANSIT LANES ==========
     IJLanesTR: Series[float] = Field(description="IJ transit lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
@@ -253,15 +226,17 @@ class HOVEdges(HOVFlaggedEdges):
 class WeaveEdges(DataFrameModel):
     """Connectors from a GP junction to its HOV junction (hov_tables["hov_weave_edges"]).
 
-    Built from junction rows, so they carry the junction columns (not the
-    edge columns) plus these.
+    Built from junction rows; only the columns the period network reads are
+    kept (their Emme attributes come from config.weave_links).
     """
 
     NewINode: Series[int] = Field(description="GP junction scenario node id", nullable=False)
     NewJNode: Series[int] = Field(description="HOV junction scenario node id", nullable=False)
-    FacilityType: Series[int] = Field(description="Facility type of weave links", nullable=False)
-    Oneway: Series[int] = Field(description="One-way indicator", nullable=False, isin=ONEWAY_CODES)
-    geometry: GeoSeries = Field(description="Junction point geometry")
+    FacilityType: Series[int] = Field(description="98 for weave links", nullable=False, isin=[98])
+    Oneway: Series[int] = Field(description="Always 2 (two-way)", nullable=False, isin=ONEWAY_CODES)
+    Modes: Series[str] = Field(description="Modes of the GP junction", nullable=False)
+    Processing: Series[float] = Field(description="Processing code of the GP junction", nullable=True)
+    geometry: GeoSeries = Field(description="Line from the GP junction to the HOV junction")
 
     class Config:
         coerce = True

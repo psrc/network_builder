@@ -49,12 +49,12 @@ BAD = pd.DataFrame({"id": [1.0, 1.0], "x": [1, 2]})
 GOOD = pd.DataFrame({"id": [1, 2]})
 
 
-def test_warn_logs_writes_failures_and_keeps_original(tmp_path, caplog):
+def test_warn_logs_writes_failures_and_keeps_values(tmp_path, caplog):
     ctx = make_ctx(tmp_path)
     with caplog.at_level(logging.WARNING, logger="test_runner_validation"):
         Pipeline([Produce("01_bad", "edges", BAD)], []).run(ctx)
-    assert ctx.edges is BAD  # not replaced by the coerced copy
-    assert ctx.edges.id.dtype == "float64"
+    assert ctx.edges.id.dtype == "float64"  # not the coerced copy
+    assert list(ctx.edges.columns) == ["id"]  # trimmed to the schema
     assert (tmp_path / "schema_failures" / "01_bad__edges.csv").exists()
     assert "Schema 01_bad__edges (Ids): id field_uniqueness failed for 2 row(s)" in caplog.text
 
@@ -100,3 +100,17 @@ def test_keyed_dict_validated_per_key(tmp_path):
     assert "hov_edges" in KEYED_SCHEMAS["hov_tables"]
     written = [p.name for p in (tmp_path / "schema_failures").iterdir()]
     assert written == ["06_hov__hov_tables.hov_edges.csv"]
+
+
+def test_trim_runs_even_with_validation_off(tmp_path):
+    ctx = make_ctx(tmp_path, "off")
+    Pipeline([Produce("01_a", "edges", BAD)], []).run(ctx)
+    assert list(ctx.edges.columns) == ["id"]
+    assert list(BAD.columns) == ["id", "x"]  # the stage's frame is not changed
+
+
+def test_period_tables_trimmed_on_the_period_state(tmp_path):
+    ctx = make_ctx(tmp_path, periods=["AM"])
+    Pipeline([], [Produce("12_links", "model_links", BAD, scope="period")]).run(ctx)
+    assert list(ctx.periods["AM"].model_links.columns) == ["id"]
+    assert not hasattr(ctx, "model_links")  # set on the period state only

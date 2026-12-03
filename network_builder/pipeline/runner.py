@@ -4,6 +4,9 @@ After each stage the tables it produces are validated against the schemas
 it declares (config.schema_validation: "off", "warn" or "error"). The
 first stage to run also has its inputs validated. Validation never
 changes the tables.
+
+Then each produced table is trimmed to its schema's columns, whatever
+schema_validation is: the schemas list every column later stages use.
 """
 
 from __future__ import annotations
@@ -103,6 +106,7 @@ class Pipeline:
             logger.info("Stage %s finished in %s", label, elapsed)
 
         self._validate(stage, stage.produces, ctx, period_state)
+        self._trim(stage, ctx, period_state)
 
         self.on_stage_complete(stage, ctx, period_state)
 
@@ -135,6 +139,36 @@ class Pipeline:
             failures_dir = ctx.file_system.log_dir / "schema_failures"
         for label, schema, df in tables:
             validate_table(schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir)
+
+    def _trim(self, stage, ctx, period_state):
+        """Drop the columns the produced tables' schemas do not declare."""
+        for name, schema in stage.produces.items():
+            value = self._get(stage, name, ctx, period_state)
+            if schema is not None:
+                from network_builder.schemas import trim_to_schema
+
+                self._set(name, trim_to_schema(schema, value), ctx, period_state)
+            elif isinstance(value, dict):
+                from network_builder.schemas import KEYED_SCHEMAS, trim_to_schema
+
+                keyed = KEYED_SCHEMAS.get(name, {})
+                if keyed:
+                    self._set(
+                        name,
+                        {
+                            key: trim_to_schema(keyed[key], df) if key in keyed and df is not None else df
+                            for key, df in value.items()
+                        },
+                        ctx,
+                        period_state,
+                    )
+
+    @staticmethod
+    def _set(name, value, ctx, period_state):
+        if period_state is not None and name in _PERIOD_FIELDS:
+            setattr(period_state, name, value)
+        else:
+            setattr(ctx, name, value)
 
     @staticmethod
     def _get(stage, name, ctx, period_state):

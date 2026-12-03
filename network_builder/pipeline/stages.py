@@ -27,6 +27,7 @@ from network_builder.schemas import (
     TransitSegments,
     TransitStops,
     WeightedLinks,
+    trim_to_schema,
     validate_table,
 )
 from network_builder.steps.once_from_am import (
@@ -91,7 +92,11 @@ def period_has_routes(ctx, period) -> bool:
 # Run-scope stages
 # --------------------------------------------------------------------------- #
 class ValidateInputsStage(Stage):
-    """Validate the NetworkData input tables (warn or raise; changes nothing)."""
+    """Validate the NetworkData input tables, then trim them to their schemas.
+
+    Validation warns or raises (schema_validation); the trim always runs and
+    drops the input columns no stage uses.
+    """
 
     name = "00_validate_inputs"
     requires = {"network_data": None}
@@ -106,6 +111,7 @@ class ValidateInputsStage(Stage):
             validate_table(
                 model, df, f"{self.name}__{attr}", mode, ctx.logger, failures_dir
             )
+            setattr(ctx.network_data, attr, trim_to_schema(model, df))
 
 
 class FlagProjectEdgesStage(Stage):

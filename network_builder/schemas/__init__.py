@@ -2,7 +2,12 @@
 
 Each schema subclasses the one before it and adds only the columns its
 stage adds (see the module docstrings). All use coerce=True and
-strict=False: declared columns are required, extra columns are allowed.
+strict=False: declared columns are required, extra columns are allowed
+when validating.
+
+A schema also lists every column later stages and writers use: after a
+stage, its tables are trimmed to their schema's columns (trim_to_schema),
+so a column that is used but not declared fails loudly downstream.
 """
 
 from network_builder.schemas.am_tables import Headways, ParkRideNodes, TazIndex, TransitStops
@@ -31,7 +36,7 @@ from network_builder.schemas.links import (
     TransitSegments,
     WeightedLinks,
 )
-from network_builder.schemas.validate import DataError, columns_with, validate_table
+from network_builder.schemas.validate import DataError, columns_with, trim_to_schema, validate_table
 
 # NetworkData attribute -> schema, validated by stage 00_validate_inputs.
 INPUT_SCHEMAS = {
@@ -67,4 +72,5 @@ __all__ = [
     "TransRefEdges", "InputJunctions", "TurnMovements", "TransitLines", "TransitPoints",
     "ProjectRoutes",
     "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "validate_table", "DataError",
+    "trim_to_schema",
 ]
