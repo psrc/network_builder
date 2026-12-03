@@ -5,8 +5,9 @@ it declares (config.schema_validation: "off", "warn" or "error"). The
 first stage to run also has its inputs validated. Validation never
 changes the tables.
 
-Then each produced table is trimmed to its schema's columns, whatever
-schema_validation is: the schemas list every column later stages use.
+Then each produced table is trimmed to its schema's columns, plus the
+columns named in the config's column lists, whatever schema_validation is:
+the schemas list every column later stages use.
 """
 
 from __future__ import annotations
@@ -142,26 +143,22 @@ class Pipeline:
 
     def _trim(self, stage, ctx, period_state):
         """Drop the columns the produced tables' schemas do not declare."""
+        from network_builder.schemas import KEYED_SCHEMAS, config_columns, trim_to_schema
+
+        keep_also = config_columns(ctx.config)
         for name, schema in stage.produces.items():
             value = self._get(stage, name, ctx, period_state)
             if schema is not None:
-                from network_builder.schemas import trim_to_schema
-
-                self._set(name, trim_to_schema(schema, value), ctx, period_state)
-            elif isinstance(value, dict):
-                from network_builder.schemas import KEYED_SCHEMAS, trim_to_schema
-
-                keyed = KEYED_SCHEMAS.get(name, {})
-                if keyed:
-                    self._set(
-                        name,
-                        {
-                            key: trim_to_schema(keyed[key], df) if key in keyed and df is not None else df
-                            for key, df in value.items()
-                        },
-                        ctx,
-                        period_state,
-                    )
+                self._set(name, trim_to_schema(schema, value, keep_also), ctx, period_state)
+            elif isinstance(value, dict) and name in KEYED_SCHEMAS:
+                keyed = KEYED_SCHEMAS[name]
+                trimmed = {
+                    key: trim_to_schema(keyed[key], df, keep_also)
+                    if key in keyed and df is not None
+                    else df
+                    for key, df in value.items()
+                }
+                self._set(name, trimmed, ctx, period_state)
 
     @staticmethod
     def _set(name, value, ctx, period_state):

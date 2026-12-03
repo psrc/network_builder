@@ -13,6 +13,8 @@ from the edges (PSRCEdgeID, projRteID, is_managed, ttf, bkfac, ...) are
 nullable here.
 """
 
+from typing import Optional
+
 from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 from pandera.typing.geopandas import GeoSeries
@@ -55,6 +57,7 @@ class ModelLinks(DataFrameModel):
     CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True)
     CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True)
     FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True)
+    Channelization: Optional[Series[float]] = Field(description="Extra lanes when config.add_channelization (null on weave links)", nullable=True, ge=0)
     is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1])
     geometry: GeoSeries = Field(description="Link line geometry, in the link direction")
 

@@ -16,6 +16,8 @@ Field metadata:
                       (lane counts: a negative count is a data error)
 """
 
+from typing import Optional
+
 from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 from pandera.typing.geopandas import GeoSeries
@@ -51,6 +53,10 @@ class Edges(DataFrameModel):
     Modes: Series[str] = Field(description="Allowed modes (Emme mode letters)", metadata={"directional": False, "thin_compare": False}, nullable=False)
     CorridorID: Series[int] = Field(description="Corridor ID", metadata={"directional": False, "thin_compare": False}, nullable=False)
     FGTS: Series[int] = Field(description="Freight and goods transportation system class", metadata={"directional": False, "thin_compare": False}, nullable=False)
+    # Optional: kept (and checked) when present. Configs with
+    # add_channelization: True list it in intermediate_keep_columns and
+    # additional_keep_columns; Emme num_lanes = lanes + Channelization.
+    Channelization: Optional[Series[float]] = Field(description="Extra lanes added in Emme when config.add_channelization", metadata={"directional": False, "thin_compare": False}, nullable=False, ge=0)
 
     # ========== DIRECTIONAL - GP LANES ==========
     IJLanesGPAM: Series[float] = Field(description="IJ GP lanes - AM", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)

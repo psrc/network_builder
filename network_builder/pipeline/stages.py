@@ -13,6 +13,7 @@ from network_builder.core.emme_utilities import EmmeProject
 from network_builder.pipeline.stage import Stage
 from network_builder.schemas import (
     INPUT_SCHEMAS,
+    config_columns,
     FinalLinks,
     Headways,
     HOVFlaggedEdges,
@@ -104,6 +105,7 @@ class ValidateInputsStage(Stage):
     def run(self, ctx, period_state=None):
         mode = getattr(ctx.config, "schema_validation", "warn")
         failures_dir = ctx.file_system.log_dir / "schema_failures"
+        keep_also = config_columns(ctx.config)
         for attr, model in INPUT_SCHEMAS.items():
             df = getattr(ctx.network_data, attr, None)
             if df is None:  # e.g. gdf_ProjectRoutes without projects
@@ -111,7 +113,7 @@ class ValidateInputsStage(Stage):
             validate_table(
                 model, df, f"{self.name}__{attr}", mode, ctx.logger, failures_dir
             )
-            setattr(ctx.network_data, attr, trim_to_schema(model, df))
+            setattr(ctx.network_data, attr, trim_to_schema(model, df, keep_also))
 
 
 class FlagProjectEdgesStage(Stage):

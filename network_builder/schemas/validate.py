@@ -22,12 +22,42 @@ def columns_with(model, key):
     ]
 
 
-def trim_to_schema(model, df):
+# Config settings that name columns the build keeps or reads. A region
+# config can list extra columns here (e.g. Channelization, Processing_x);
+# trimming keeps them even when no schema declares them.
+CONFIG_COLUMN_LISTS = (
+    "intermediate_keep_columns",
+    "additional_keep_columns",
+    "dir_columns",
+    "dir_toll_columns",
+    "toll_columns",
+    "non_dir_columns",
+    "project_columns",
+    "project_update_columns",
+    "emme_link_columns",
+    "emme_node_columns",
+    "extra_attributes",  # {"LINK": [...], "NODE": [...], ...}
+)
+
+
+def config_columns(config):
+    """Column names listed in the config's column settings."""
+    names = set()
+    for setting in CONFIG_COLUMN_LISTS:
+        value = getattr(config, setting, None) or []
+        lists = value.values() if isinstance(value, dict) else [value]
+        for columns in lists:
+            names.update(c for c in columns if c)
+    return names
+
+
+def trim_to_schema(model, df, keep_also=()):
     """df without the columns model does not declare, in df's column order.
 
+    Columns in keep_also (usually config_columns(config)) are kept too.
     Returns df itself when there is nothing to drop. The index is kept.
     """
-    keep = set(model.to_schema().columns)
+    keep = set(model.to_schema().columns) | set(keep_also)
     columns = [c for c in df.columns if c in keep]
     if len(columns) == len(df.columns):
         return df

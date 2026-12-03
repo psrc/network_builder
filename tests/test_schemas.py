@@ -127,7 +127,9 @@ def test_edges_schema_matches_config_keep_lists():
     expected = set(
         config["intermediate_keep_columns"] + config["dir_columns"] + config["dir_toll_columns"]
     ) - {"projRteID"}
-    assert set(S.schema_columns(S.Edges)) == expected
+    required = [n for n, c in S.Edges.to_schema().columns.items() if c.required]
+    assert set(required) == expected
+    assert not S.Edges.to_schema().columns["Channelization"].required  # optional
 
 
 def test_trim_to_schema_keeps_declared_columns_in_df_order():
@@ -140,3 +142,28 @@ def test_trim_to_schema_keeps_declared_columns_in_df_order():
     assert trimmed.index.equals(df.index)
     assert isinstance(trimmed, gpd.GeoDataFrame)
     assert S.trim_to_schema(S.ThinnedJunctions, trimmed) is trimmed  # nothing to drop
+
+
+def test_trim_keeps_config_listed_and_optional_columns():
+    from types import SimpleNamespace
+
+    config = SimpleNamespace(
+        intermediate_keep_columns=["Processing_x", ""],
+        extra_attributes={"LINK": ["Channelization"], "NODE": []},
+    )
+    assert S.config_columns(config) == {"Processing_x", "Channelization"}
+
+    df = junctions([10.0, 11.0])
+    df["Processing_x"] = [1, 2]
+    df["EditNotes"] = ["a", "b"]
+    trimmed = S.trim_to_schema(S.ThinnedJunctions, df, S.config_columns(config))
+    assert "Processing_x" in trimmed.columns and "EditNotes" not in trimmed.columns
+
+
+def test_optional_channelization_validated_when_present_and_kept():
+    from pandera.pandas import Field  # noqa: F401
+
+    assert "Channelization" in S.schema_columns(S.ThinnedEdges)  # so trim keeps it
+    assert "Channelization" in S.schema_columns(S.FinalLinks)
+    links = S.ModelLinks.to_schema().columns["Channelization"]
+    assert not links.required and links.nullable  # weave links have none

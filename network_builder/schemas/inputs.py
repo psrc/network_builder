@@ -19,7 +19,6 @@ class TransRefEdges(Edges):
     PSRCEdgeID: Series[int] = Field(description="PSRC edge ID", metadata={"directional": False, "thin_compare": False, "key": True}, nullable=False, unique=True)
     InServiceDate: Series[int] = Field(description="First model year in service; projects can update it", nullable=False)
     ActiveLink: Series[int] = Field(description="Kept when > 0 and != 999", nullable=False)
-    Channelization: Series[float] = Field(description="Extra lanes added in Emme when config.add_channelization", nullable=False)
 
 
 class InputJunctions(Junctions):
