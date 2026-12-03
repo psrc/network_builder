@@ -1,4 +1,4 @@
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, field_validator, validator
 from typing import List, Optional
 import typing
 from pathlib import Path
@@ -31,6 +31,12 @@ class ValidateSettings(BaseModel):
     # Schema checks after each stage: "off", "warn" (log and continue) or
     # "error" (raise). Validation never changes the tables.
     schema_validation: typing.Literal["off", "warn", "error"] = "warn"
+
+    @field_validator("schema_validation", mode="before")
+    @classmethod
+    def _yaml_off(cls, value):
+        # YAML reads a bare `off` as the boolean False.
+        return "off" if value is False else value
 
     # Projects:
     update_network_from_projects: bool

@@ -160,3 +160,15 @@ def test_pipeline_core_does_not_import_emme():
         "assert 'inro' not in sys.modules, 'inro imported'"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_schema_validation_setting_accepts_yaml_off():
+    import yaml
+
+    from network_builder.utils.validate_settings import ValidateSettings
+
+    value = yaml.safe_load("schema_validation: off")["schema_validation"]
+    assert value is False  # what YAML gives for a bare off
+    field = ValidateSettings.model_fields["schema_validation"]
+    assert field.default == "warn"
+    assert ValidateSettings._yaml_off(value) == "off"

@@ -90,3 +90,29 @@ def test_error_raises_and_off_skips(tmp_path):
     assert S.validate_table(S.ThinnedJunctions, df, "y", "off", None, tmp_path) is None
     with pytest.raises(ValueError):
         S.validate_table(S.ThinnedJunctions, df, "z", "loud", None, tmp_path)
+
+
+def test_lane_counts_stop_the_build_and_are_reported_by_edge_id(caplog):
+    assert "IJLanesHOVMD" in S.columns_with(S.Edges, "stop_on_failure")
+    assert "IJlanesGPadjust" not in S.columns_with(S.Edges, "stop_on_failure")
+    assert S.columns_with(S.Edges, "key") == ["PSRCEdgeID"]
+
+    from pandera.pandas import DataFrameModel, Field
+    from pandera.typing import Series
+
+    class Lanes(DataFrameModel):
+        PSRCEdgeID: Series[int] = Field(metadata={"key": True})
+        IJLanesHOVMD: Series[float] = Field(ge=0, metadata={"stop_on_failure": True})
+        Other: Series[float] = Field(ge=0)
+
+    df = gpd.pd.DataFrame(
+        {"PSRCEdgeID": [13537.0, 2.0], "IJLanesHOVMD": [-1.0, 1.0], "Other": [-5.0, 0.0]}
+    )
+    logger = logging.getLogger("test_schemas")
+    with caplog.at_level(logging.WARNING, logger="test_schemas"):
+        with pytest.raises(S.DataError, match="1 value"):
+            S.validate_table(Lanes, df, "00_inputs__edges", "warn", logger)
+    assert "Data error in 00_inputs__edges: PSRCEdgeID 13537: IJLanesHOVMD = -1.0" in caplog.text
+    assert "Other greater_than_or_equal_to(0) failed for 1 row(s)" in caplog.text  # warning only
+    # off still means no validation at all
+    assert S.validate_table(Lanes, df, "x", "off", logger) is None

@@ -14,6 +14,7 @@ from network_builder.utils.file_system import FileSystem
 from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
 from network_builder.pipeline import BuildContext, default_pipeline
+from network_builder.schemas import DataError
 
 
 def add_run_args(parser, multiprocess=True):
@@ -102,7 +103,13 @@ def build_network(configs_dir):
     start_time = datetime.datetime.now()
 
     ctx = build_context(configs_dir)
-    default_pipeline().run(ctx)
+    try:
+        default_pipeline().run(ctx)
+    except DataError as exc:
+        # Data errors were logged row by row by the schema check.
+        ctx.logger.error("Build stopped: %s", exc)
+        print(f"Build stopped: {exc}")
+        sys.exit(1)
 
     end_time = datetime.datetime.now()
     elapsed_total = end_time - start_time

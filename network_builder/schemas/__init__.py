@@ -31,7 +31,7 @@ from network_builder.schemas.links import (
     TransitSegments,
     WeightedLinks,
 )
-from network_builder.schemas.validate import validate_table
+from network_builder.schemas.validate import DataError, columns_with, validate_table
 
 # NetworkData attribute -> schema, validated by stage 00_validate_inputs.
 INPUT_SCHEMAS = {
@@ -59,15 +59,6 @@ def schema_columns(model):
     return list(model.to_schema().columns)
 
 
-def columns_with(model, key):
-    """Columns whose metadata has a true value for key (e.g. "directional")."""
-    return [
-        name
-        for name, column in model.to_schema().columns.items()
-        if (column.metadata or {}).get(key)
-    ]
-
-
 __all__ = [
     "Edges", "ScenarioEdges", "ThinnedEdges", "HOVFlaggedEdges", "HOVEdges", "WeaveEdges",
     "Junctions", "ThinnedJunctions", "HOVJunctions",
@@ -75,5 +66,5 @@ __all__ = [
     "TazIndex", "ParkRideNodes", "Headways", "TransitStops",
     "TransRefEdges", "InputJunctions", "TurnMovements", "TransitLines", "TransitPoints",
     "ProjectRoutes",
-    "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "validate_table",
+    "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "validate_table", "DataError",
 ]

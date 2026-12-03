@@ -21,14 +21,14 @@ from pandera.typing.geopandas import GeoSeries
 class ModelLinks(DataFrameModel):
     """One row per directed Emme link (12)."""
 
-    id: Series[str] = Field(description='Link id, "i-j"', nullable=False, unique=True)
+    id: Series[str] = Field(description='Link id, "i-j"', nullable=False, unique=True, metadata={"key": True})
     i: Series[int] = Field(description="From node (Emme node id)", nullable=False)
     j: Series[int] = Field(description="To node (Emme node id)", nullable=False)
     direction: Series[int] = Field(description="Constant 1 (config standard_links.direction)", nullable=False)
     length: Series[float] = Field(description="Length in miles", nullable=False, ge=0)
     modes: Series[str] = Field(description="Emme mode letters", nullable=False)
     type: Series[int] = Field(description="Emme link type", nullable=False)
-    lanes: Series[float] = Field(description="Lanes in this direction and period", nullable=False, ge=0)
+    lanes: Series[float] = Field(description="Lanes in this direction and period", nullable=False, ge=0, metadata={"stop_on_failure": True})
     vdf: Series[int] = Field(description="Volume-delay function", nullable=False)
     ul1: Series[float] = Field(description="Lane capacity (IJLaneCapGP)", nullable=False)
     ul2: Series[float] = Field(description="Speed limit (IJSpeedLimit)", nullable=False)
@@ -68,7 +68,7 @@ class FinalLinks(WeightedLinks):
     an alias, since a subclass cannot drop an inherited column.
     """
 
-    id: Series[str] = Field(alias="link_id", description='Link id, "i-j"', nullable=False, unique=True)
+    id: Series[str] = Field(alias="link_id", description='Link id, "i-j"', nullable=False, unique=True, metadata={"key": True})
     upslp: Series[float] = Field(
         description="Average upslope; -1 when the bike network is off or the slope cannot be computed",
         nullable=False,
