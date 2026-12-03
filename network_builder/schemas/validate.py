@@ -40,10 +40,14 @@ CONFIG_COLUMN_LISTS = (
 )
 
 
-def config_columns(config):
-    """Column names listed in the config's column settings."""
+def _extra_attributes(config, kind):
+    extra = getattr(config, "extra_attributes", None) or {}
+    return set(c for c in extra.get(kind, []) if c) if isinstance(extra, dict) else set()
+
+
+def _config_lists(config, settings):
     names = set()
-    for setting in CONFIG_COLUMN_LISTS:
+    for setting in settings:
         value = getattr(config, setting, None) or []
         lists = value.values() if isinstance(value, dict) else [value]
         for columns in lists:
@@ -51,10 +55,39 @@ def config_columns(config):
     return names
 
 
+def config_columns(config, model=None):
+    """Column names the config's column settings name for model's table.
+
+    Most lists name edge and link columns; emme_node_columns and the
+    extra_attributes keys name columns of other tables. Each table keeps
+    only the names meant for it:
+      - junctions and nodes: emme_node_columns + extra_attributes["NODE"]
+      - transit lines: extra_attributes["TRANSIT_LINE"]
+      - turns and transit points: none
+      - every other table (edges, links, project routes, ...): the edge
+        lists + extra_attributes["LINK"]
+    With model None, every name in every list.
+    """
+    if model is None:
+        return _config_lists(config, CONFIG_COLUMN_LISTS)
+    from network_builder.schemas.inputs import TransitLines, TransitPoints, TurnMovements
+    from network_builder.schemas.junctions import Junctions
+    from network_builder.schemas.links import ModelNodes
+
+    if issubclass(model, (TurnMovements, TransitPoints)):
+        return set()
+    if issubclass(model, TransitLines):
+        return _extra_attributes(config, "TRANSIT_LINE")
+    if issubclass(model, (Junctions, ModelNodes)):
+        return _config_lists(config, ["emme_node_columns"]) | _extra_attributes(config, "NODE")
+    edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in ("emme_node_columns", "extra_attributes")]
+    return _config_lists(config, edge_lists) | _extra_attributes(config, "LINK")
+
+
 def trim_to_schema(model, df, keep_also=()):
     """df without the columns model does not declare, in df's column order.
 
-    Columns in keep_also (usually config_columns(config)) are kept too.
+    Columns in keep_also (usually config_columns(config, model)) are kept too.
     Returns df itself when there is nothing to drop. The index is kept.
     """
     keep = set(model.to_schema().columns) | set(keep_also)

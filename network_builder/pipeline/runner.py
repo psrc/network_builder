@@ -145,15 +145,17 @@ class Pipeline:
         """Drop the columns the produced tables' schemas do not declare."""
         from network_builder.schemas import KEYED_SCHEMAS, config_columns, trim_to_schema
 
-        keep_also = config_columns(ctx.config)
+        def trim(schema, df):
+            return trim_to_schema(schema, df, config_columns(ctx.config, schema))
+
         for name, schema in stage.produces.items():
             value = self._get(stage, name, ctx, period_state)
             if schema is not None:
-                self._set(name, trim_to_schema(schema, value, keep_also), ctx, period_state)
+                self._set(name, trim(schema, value), ctx, period_state)
             elif isinstance(value, dict) and name in KEYED_SCHEMAS:
                 keyed = KEYED_SCHEMAS[name]
                 trimmed = {
-                    key: trim_to_schema(keyed[key], df, keep_also)
+                    key: trim(keyed[key], df)
                     if key in keyed and df is not None
                     else df
                     for key, df in value.items()

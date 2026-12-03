@@ -156,8 +156,28 @@ def test_trim_keeps_config_listed_and_optional_columns():
     df = junctions([10.0, 11.0])
     df["Processing_x"] = [1, 2]
     df["EditNotes"] = ["a", "b"]
-    trimmed = S.trim_to_schema(S.ThinnedJunctions, df, S.config_columns(config))
+    config.emme_node_columns = ["Processing_x"]
+    trimmed = S.trim_to_schema(S.ThinnedJunctions, df, S.config_columns(config, S.ThinnedJunctions))
     assert "Processing_x" in trimmed.columns and "EditNotes" not in trimmed.columns
+
+
+def test_config_columns_scoped_per_table():
+    from types import SimpleNamespace
+
+    config = SimpleNamespace(
+        intermediate_keep_columns=["Processing", "FGTS"],
+        emme_node_columns=["P_RStalls", "lr_walk"],
+        extra_attributes={"LINK": ["upslp"], "NODE": ["hdwfr"], "TRANSIT_LINE": ["TransitType", "rail_x"]},
+    )
+    assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "upslp"}
+    assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "upslp"}
+    assert S.config_columns(config, S.ProjectRoutes) == {"Processing", "FGTS", "upslp"}
+    assert S.config_columns(config, S.InputJunctions) == {"P_RStalls", "lr_walk", "hdwfr"}
+    assert S.config_columns(config, S.ModelNodes) == {"P_RStalls", "lr_walk", "hdwfr"}
+    assert S.config_columns(config, S.TransitLines) == {"TransitType", "rail_x"}
+    assert S.config_columns(config, S.TurnMovements) == set()
+    assert S.config_columns(config, S.ModelTurns) == set()
+    assert S.config_columns(config, S.TransitPoints) == set()
 
 
 def test_optional_channelization_validated_when_present_and_kept():

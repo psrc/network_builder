@@ -40,7 +40,6 @@ class TurnMovements(DataFrameModel):
     FunctionPM: Series[int] = Field(nullable=False)
     FunctionEV: Series[int] = Field(nullable=False)
     FunctionNI: Series[int] = Field(nullable=False)
-    Processing: Series[float] = Field(nullable=True)
     geometry: GeoSeries = Field(description="Turn point geometry")
 
     class Config:
@@ -58,7 +57,6 @@ class TransitLines(DataFrameModel):
     Operator: Series[int] = Field(description="Emme line data3", nullable=False)
     Processing: Series[float] = Field(description="Emme line data1", nullable=True)
     Description: Series[str] = Field(description="Emme line description (first 20 characters)", nullable=False)
-    light_rail: Series[float] = Field(description="Unused here (all null); kept because the name is a transit submode", nullable=True)
     frequent: Series[int] = Field(description="Frequent-service flag", nullable=False, isin=[0, 1])
     TransitType: Series[int] = Field(nullable=False)
     InServiceDate: Series[int] = Field(nullable=False)
@@ -82,7 +80,6 @@ class TransitPoints(DataFrameModel):
     PointOrder: Series[int] = Field(nullable=False, ge=1)
     PSRCJunctID: Series[int] = Field(description="Stop junction", nullable=False)
     NewNodeID: Series[int] = Field(description="PSRCJunctID + node_offset (set by build_context)", nullable=False)
-    Processing: Series[float] = Field(nullable=True)
     geometry: GeoSeries = Field(description="Stop point geometry")
 
     class Config:
@@ -114,7 +111,6 @@ class ProjectRoutes(DataFrameModel):
     Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False)
     FacilityType: Series[int] = Field(nullable=False)
     Modes: Series[str] = Field(nullable=True)
-    Processing: Series[float] = Field(nullable=True)
     Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3])
     IJLanesGPAM: Series[float] = _project_attr()
     IJLanesGPMD: Series[float] = _project_attr()
