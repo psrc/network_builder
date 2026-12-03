@@ -44,7 +44,7 @@ zip-safe = false
 include = ["network_builder*"]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "black"]  # black: pandera to_script() in scripts/profile_stages.py
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
