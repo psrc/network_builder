@@ -9,8 +9,11 @@ WeaveEdges (GP junction to HOV junction connectors) are junction rows with
 a few edge columns, so they have their own small schema.
 
 Field metadata:
-    directional     - an IJ/JI attribute, swapped on reverse links
+    directional     - an IJ/JI attribute, swapped on reverse links (every
+                      IJ column has its JI partner)
     thin_compare    - compared when deciding whether two edges can be merged
+                      (thin_compare_columns); optional columns are compared
+                      when the edges have them
     key             - identifies a row in error reports (PSRCEdgeID)
     stop_on_failure - a failing value stops the build, even in warn mode
                       (lane counts: a negative count is a data error)
@@ -50,13 +53,16 @@ class Edges(DataFrameModel):
     CountID: Series[int] = Field(description="Count ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
     CountyID: Series[int] = Field(description="County ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
     Processing: Series[int] = Field(description="Processing code (external stations: Processing / 1000)", metadata={"directional": False, "thin_compare": True}, nullable=False)
-    Modes: Series[str] = Field(description="Allowed modes (Emme mode letters)", metadata={"directional": False, "thin_compare": False}, nullable=False)
+    Modes: Series[str] = Field(description="Allowed modes (Emme mode letters)", metadata={"directional": False, "thin_compare": True}, nullable=False)
     CorridorID: Series[int] = Field(description="Corridor ID", metadata={"directional": False, "thin_compare": False}, nullable=False)
     FGTS: Series[int] = Field(description="Freight and goods transportation system class", metadata={"directional": False, "thin_compare": False}, nullable=False)
     # Optional: kept (and checked) when present. Configs with
     # add_channelization: True list it in intermediate_keep_columns and
     # additional_keep_columns; Emme num_lanes = lanes + Channelization.
-    Channelization: Optional[Series[float]] = Field(description="Extra lanes added in Emme when config.add_channelization", metadata={"directional": False, "thin_compare": False}, nullable=False, ge=0)
+    Channelization: Optional[Series[float]] = Field(description="Extra lanes added in Emme when config.add_channelization", metadata={"directional": False, "thin_compare": True}, nullable=False, ge=0)
+    # Optional: the edges' Processing when a mode_attributes table with its
+    # own Processing is merged in (psrc and Pierce configs).
+    Processing_x: Optional[Series[int]] = Field(description="Processing code of the edge, when mode_attributes also has one", metadata={"directional": False, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - GP LANES ==========
     IJLanesGPAM: Series[float] = Field(description="IJ GP lanes - AM", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)
@@ -101,6 +107,9 @@ class Edges(DataFrameModel):
     # ========== DIRECTIONAL - BIKE TYPE ==========
     IJBikeType: Series[int] = Field(description="IJ bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
     JIBikeType: Series[int] = Field(description="JI bike type", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    # Optional: used instead of the bike types by the Pierce config.
+    IJBikeFacility: Optional[Series[int]] = Field(description="IJ bike facility", metadata={"directional": True, "thin_compare": True}, nullable=False)
+    JIBikeFacility: Optional[Series[int]] = Field(description="JI bike facility", metadata={"directional": True, "thin_compare": True}, nullable=False)
 
     # ========== DIRECTIONAL - TRANSIT LANES ==========
     IJLanesTR: Series[float] = Field(description="IJ transit lanes", metadata={"directional": True, "thin_compare": True, "stop_on_failure": True}, nullable=False, ge=0)

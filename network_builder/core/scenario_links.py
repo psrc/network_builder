@@ -3,6 +3,8 @@ import pandas as pd
 import numpy as np
 from shapely.geometry import LineString
 
+from network_builder.schemas import HOVFlaggedEdges, directional_pairs
+
 
 class BuildScenarioLinks(object):
     def __init__(
@@ -236,9 +238,9 @@ class BuildScenarioLinks(object):
         return LineString(line)
 
     def _switch_attributes_dict(self):
-        cols = self.config.dir_columns + self.config.dir_toll_columns
-        switch_columns = [x[1] + x[0] + x[2:] for x in cols]
-        rename_dict = dict(zip(cols, switch_columns))
+        # IJ <-> JI for every directional column (schema field metadata);
+        # rename ignores the ones the links do not have.
+        rename_dict = directional_pairs(HOVFlaggedEdges)
         # also INode and Jnode
         rename_dict["NewINode"] = "NewJNode"
         rename_dict["NewJNode"] = "NewINode"

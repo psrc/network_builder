@@ -6,14 +6,21 @@ from networkx.algorithms.components import *
 import copy
 import numpy as np
 
+from network_builder.schemas import ScenarioEdges, directional_pairs, thin_compare_columns
+
 
 class ThinNetwork(object):
-    def __init__(self, network_gdf, junctions_gdf, thin_nodes_list, logger, config):
+    def __init__(self, network_gdf, junctions_gdf, thin_nodes_list, logger, config, schema=ScenarioEdges):
         self.network_gdf = network_gdf
         self.junctions_gdf = junctions_gdf
         self.thin_nodes_list = thin_nodes_list
         self.config = config
         self._logger = logger
+        # Columns two edges must agree on to be merged, and the IJ/JI ones
+        # swapped when comparing an edge against a reversed one: from the
+        # schema's field metadata (thin_compare, directional).
+        self._compare_cols = set(thin_compare_columns(schema))
+        self._swap = directional_pairs(schema)
         self.thinned_edges_gdf = self._thin_network()
         self.thinned_junctions_gdf = self._thin_junctions()
 
@@ -22,11 +29,7 @@ class ThinNetwork(object):
         Boolean attribute comparison of two network edges.
         """
 
-        compare_cols = (
-            self.config.non_dir_columns
-            + self.config.dir_columns
-            + self.config.dir_toll_columns
-        )
+        compare_cols = self._compare_cols
 
         compare_atts1 = {
             key: value for (key, value) in edge1.items() if key in compare_cols
@@ -44,18 +47,10 @@ class ThinNetwork(object):
 
         elif edge2_dir == "JI":
             compare_atts2 = {
-                key[1] + key[0] + key[2:]: value
+                self._swap.get(key, key): value
                 for (key, value) in edge2.items()
-                if key in self.config.dir_columns + self.config.dir_toll_columns
+                if key in compare_cols
             }
-
-            compare_atts2.update(
-                {
-                    key: value
-                    for (key, value) in edge2.items()
-                    if key in self.config.non_dir_columns
-                }
-            )
 
             if compare_atts1 == compare_atts2:
                 return True

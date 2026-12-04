@@ -22,6 +22,32 @@ def columns_with(model, key):
     ]
 
 
+def thin_compare_columns(model):
+    """Columns two edges must agree on to be merged when thinning (field
+    metadata thin_compare), optional ones included."""
+    return columns_with(model, "thin_compare")
+
+
+def swap_direction(column):
+    """The other direction's name of a directional column: IJx <-> JIx."""
+    if column[:2] not in ("IJ", "JI"):
+        raise ValueError(f"{column!r} is not an IJ/JI column")
+    return column[1] + column[0] + column[2:]
+
+
+def directional_pairs(model):
+    """{column: other direction's column} for every directional column
+    (field metadata directional), both ways: {"IJLanesGPAM": "JILanesGPAM",
+    "JILanesGPAM": "IJLanesGPAM", ...}. Raises ValueError when a
+    directional column has no partner in the schema."""
+    columns = columns_with(model, "directional")
+    pairs = {column: swap_direction(column) for column in columns}
+    unpaired = sorted(c for c, other in pairs.items() if other not in pairs)
+    if unpaired:
+        raise ValueError(f"{model.__name__}: directional columns without a partner: {unpaired}")
+    return pairs
+
+
 # Config settings that name columns the build keeps or reads. A region
 # config can list extra columns here (e.g. Channelization, Processing_x);
 # trimming keeps them even when no schema declares them.

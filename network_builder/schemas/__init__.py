@@ -41,6 +41,8 @@ from network_builder.schemas.validate import (
     DataError,
     columns_with,
     config_columns,
+    directional_pairs,
+    thin_compare_columns,
     trim_to_schema,
     validate_table,
 )
@@ -80,6 +82,7 @@ __all__ = [
     "TazIndex", "ParkRideNodes", "Headways", "TransitStops",
     "TransRefEdges", "InputJunctions", "TurnMovements", "TransitLines", "TransitPoints",
     "ProjectRoutes",
-    "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "validate_table", "DataError",
+    "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "thin_compare_columns", "directional_pairs",
+    "validate_table", "DataError",
     "trim_to_schema", "config_columns",
 ]
