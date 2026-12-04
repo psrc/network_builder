@@ -114,3 +114,15 @@ def test_period_tables_trimmed_on_the_period_state(tmp_path):
     Pipeline([], [Produce("12_links", "model_links", BAD, scope="period")]).run(ctx)
     assert list(ctx.periods["AM"].model_links.columns) == ["id"]
     assert not hasattr(ctx, "model_links")  # set on the period state only
+
+
+def test_valid_table_passed_on_with_coerced_dtypes(tmp_path):
+    ctx = make_ctx(tmp_path)
+    Pipeline([Produce("01_ok", "edges", pd.DataFrame({"id": [1.0, 2.0]}))], []).run(ctx)
+    assert ctx.edges.id.dtype == "int64"  # the validated copy
+
+
+def test_invalid_table_left_as_it_was_in_warn_mode(tmp_path):
+    ctx = make_ctx(tmp_path)
+    Pipeline([Produce("01_bad", "edges", BAD)], []).run(ctx)
+    assert ctx.edges.id.dtype == "float64"

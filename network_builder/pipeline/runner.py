@@ -2,8 +2,9 @@
 
 After each stage the tables it produces are validated against the schemas
 it declares (config.schema_validation: "off", "warn" or "error"). The
-first stage to run also has its inputs validated. Validation never
-changes the tables.
+first stage to run also has its inputs validated. A table that passes is
+replaced by the validated copy pandera returns (its dtypes coerced to the
+schema's); a table that fails is left as it was.
 
 Then each produced table is trimmed to its schema's columns, plus the
 columns named in the config's column lists, whatever schema_validation is:
@@ -383,11 +384,36 @@ class Pipeline:
         failures_dir = None
         if getattr(ctx, "file_system", None) is not None:
             failures_dir = ctx.file_system.log_dir / "schema_failures"
+        validated = {}
         for label, schema, df in tables:
+            result = {}
             failures = validate_table(
-                schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir
+                schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir,
+                result=result,
             )
             self._validation[label] = "pass" if failures is None else "warn"
+            if "validated" in result:
+                validated[label] = result["validated"]
+        self._use_validated(stage, declared, validated, ctx, period_state)
+
+    def _use_validated(self, stage, declared, validated, ctx, period_state):
+        """Put the validated (dtype-coerced) tables in place of the originals.
+
+        validated: {attribute or "attribute.key": validated table}.
+        """
+        for name, schema in declared.items():
+            if schema is not None:
+                if name in validated:
+                    self._set(name, validated[name], ctx, period_state)
+                continue
+            keyed = {
+                label.split(".", 1)[1]: df
+                for label, df in validated.items()
+                if label.startswith(f"{name}.")
+            }
+            if keyed:
+                value = self._get(stage, name, ctx, period_state)
+                self._set(name, stage.with_tables(ctx, name, value, keyed), ctx, period_state)
 
     def _trim(self, stage, ctx, period_state):
         """Drop the columns the produced tables' schemas do not declare."""

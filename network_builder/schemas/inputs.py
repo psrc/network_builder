@@ -55,7 +55,7 @@ class TransitLines(DataFrameModel):
     VehicleType: Series[int] = Field(description="Emme vehicle", nullable=False)
     Speed: Series[float] = Field(description="Emme line speed", nullable=False)
     Operator: Series[int] = Field(description="Emme line data3", nullable=False)
-    Processing: Series[float] = Field(description="Emme line data1", nullable=True)
+    Processing: Series[float] = Field(description="Emme line data1; null allowed (none in current data)", nullable=True)
     Description: Series[str] = Field(description="Emme line description (first 20 characters)", nullable=False)
     frequent: Series[int] = Field(description="Frequent-service flag", nullable=False, isin=[0, 1])
     TransitType: Series[int] = Field(nullable=False)
@@ -92,7 +92,7 @@ class TransitPoints(DataFrameModel):
 NO_CHANGE = -1
 
 
-def _project_attr(description=None):
+def _project_attr(description="New value set by the project; -1 or null = no change"):
     return Field(description=description, nullable=True, ge=NO_CHANGE)
 
 
@@ -110,7 +110,7 @@ class ProjectRoutes(DataFrameModel):
     InServiceDate: Series[int] = Field(nullable=False)
     Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False)
     FacilityType: Series[int] = Field(nullable=False)
-    Modes: Series[str] = Field(nullable=True)
+    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True)
     Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3])
     IJLanesGPAM: Series[float] = _project_attr()
     IJLanesGPMD: Series[float] = _project_attr()

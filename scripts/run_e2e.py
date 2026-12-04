@@ -54,12 +54,12 @@ def child(argv):
             report(*args, **kwargs)
             return 0
 
-        def tolerate_data_errors(model, df, label, mode, logger=None, failures_dir=None):
+        def tolerate_data_errors(model, df, label, mode, logger=None, failures_dir=None, **kwargs):
             # Failures only on stop_on_failure columns (the known data
             # errors) are logged and passed; any other failure still
             # stops the build in "error" mode.
             try:
-                return validate_table(model, df, label, mode, logger, failures_dir)
+                return validate_table(model, df, label, mode, logger, failures_dir, **kwargs)
             except pa_errors.SchemaErrors as exc:
                 stop = set(validate.columns_with(model, "stop_on_failure"))
                 if exc.failure_cases["column"].isin(stop).all():

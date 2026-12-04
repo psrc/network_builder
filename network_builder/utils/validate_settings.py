@@ -30,7 +30,7 @@ class ValidateSettings(BaseModel):
     transit_version: int
     # Schema checks after each stage: "off", "warn" (log and continue; lane
     # counts still stop the build) or "error" (any failure stops the build).
-    # Validation never changes the tables.
+    # A table that passes is passed on with its dtypes coerced to the schema.
     schema_validation: typing.Literal["off", "warn", "error"] = "error"
 
     @field_validator("schema_validation", mode="before")

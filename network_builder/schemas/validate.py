@@ -64,13 +64,21 @@ def config_columns(config, model=None):
       - junctions and nodes: emme_node_columns + extra_attributes["NODE"]
       - transit lines: extra_attributes["TRANSIT_LINE"]
       - turns and transit points: none
-      - every other table (edges, links, project routes, ...): the edge
-        lists + extra_attributes["LINK"]
+      - project routes: dir_columns + project_columns + project_update_columns
+        (what core/projects.py reads from them)
+      - every other table (edges, links, ...): the edge lists (not the
+        project lists, which name project-route columns) +
+        extra_attributes["LINK"]
     With model None, every name in every list.
     """
     if model is None:
         return _config_lists(config, CONFIG_COLUMN_LISTS)
-    from network_builder.schemas.inputs import TransitLines, TransitPoints, TurnMovements
+    from network_builder.schemas.inputs import (
+        ProjectRoutes,
+        TransitLines,
+        TransitPoints,
+        TurnMovements,
+    )
     from network_builder.schemas.junctions import Junctions
     from network_builder.schemas.links import ModelNodes
 
@@ -80,7 +88,10 @@ def config_columns(config, model=None):
         return _extra_attributes(config, "TRANSIT_LINE")
     if issubclass(model, (Junctions, ModelNodes)):
         return _config_lists(config, ["emme_node_columns"]) | _extra_attributes(config, "NODE")
-    edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in ("emme_node_columns", "extra_attributes")]
+    if issubclass(model, ProjectRoutes):
+        return _config_lists(config, ["dir_columns", "project_columns", "project_update_columns"])
+    not_edge = ("emme_node_columns", "extra_attributes", "project_columns", "project_update_columns")
+    edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in not_edge]
     return _config_lists(config, edge_lists) | _extra_attributes(config, "LINK")
 
 
@@ -122,11 +133,12 @@ def _report_stops(model, df, failures, label, logger):
     return len(stops)
 
 
-def validate_table(model, df, label, mode, logger=None, failures_dir=None):
+def validate_table(model, df, label, mode, logger=None, failures_dir=None, result=None):
     """Validate df against model (a DataFrameModel), lazily.
 
-    The coerced frame that validate() returns is discarded: the build goes
-    on with df as it was, so validation never changes outputs.
+    When df is valid and result (a dict) is given, result["validated"] is
+    the frame validate() returns, with the schema's dtypes coerced; the
+    runner passes that on to the next stage. df itself is never changed.
 
     mode:
       "off"   - do nothing.
@@ -148,7 +160,7 @@ def validate_table(model, df, label, mode, logger=None, failures_dir=None):
     if mode == "off":
         return None
     try:
-        model.validate(df, lazy=True)
+        validated = model.validate(df, lazy=True)
     except pa_errors.SchemaErrors as exc:
         failures = exc.failure_cases
         if logger is not None:
@@ -185,4 +197,6 @@ def validate_table(model, df, label, mode, logger=None, failures_dir=None):
         if mode == "error":
             raise
         return failures
+    if result is not None:
+        result["validated"] = validated
     return None

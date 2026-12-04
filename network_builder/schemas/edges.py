@@ -225,7 +225,7 @@ class WeaveEdges(DataFrameModel):
     FacilityType: Series[int] = Field(description="98 for weave links", nullable=False, isin=[98])
     Oneway: Series[int] = Field(description="Always 2 (two-way)", nullable=False, isin=ONEWAY_CODES)
     Modes: Series[str] = Field(description="Modes of the GP junction", nullable=False)
-    Processing: Series[float] = Field(description="Processing code of the GP junction", nullable=True)
+    Processing: Series[float] = Field(description="Processing code of the GP junction; null when it has none", nullable=True)
     geometry: GeoSeries = Field(description="Line from the GP junction to the HOV junction")
 
     class Config:

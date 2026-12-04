@@ -167,11 +167,13 @@ def test_config_columns_scoped_per_table():
     config = SimpleNamespace(
         intermediate_keep_columns=["Processing", "FGTS"],
         emme_node_columns=["P_RStalls", "lr_walk"],
+        dir_columns=["IJLanesGPAM"],
+        project_columns=["Change_Type", "InServiceDate"],
         extra_attributes={"LINK": ["upslp"], "NODE": ["hdwfr"], "TRANSIT_LINE": ["TransitType", "rail_x"]},
     )
-    assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "upslp"}
-    assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "upslp"}
-    assert S.config_columns(config, S.ProjectRoutes) == {"Processing", "FGTS", "upslp"}
+    assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "IJLanesGPAM", "upslp"}
+    assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "IJLanesGPAM", "upslp"}
+    assert S.config_columns(config, S.ProjectRoutes) == {"IJLanesGPAM", "Change_Type", "InServiceDate"}
     assert S.config_columns(config, S.InputJunctions) == {"P_RStalls", "lr_walk", "hdwfr"}
     assert S.config_columns(config, S.ModelNodes) == {"P_RStalls", "lr_walk", "hdwfr"}
     assert S.config_columns(config, S.TransitLines) == {"TransitType", "rail_x"}

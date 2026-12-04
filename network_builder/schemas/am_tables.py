@@ -10,7 +10,7 @@ class TazIndex(DataFrameModel):
 
     Zone_id: Series[int] = Field(description="Zone number (node i)", nullable=False, unique=True)
     zone_ordinal: Series[int] = Field(description="1..n", nullable=False, unique=True, ge=1)
-    External: Series[float] = Field(description="External station flag", nullable=True)
+    External: Series[float] = Field(description="External station flag (the zone node's Processing); null when the node has none", nullable=True)
     Capacity: Series[float] = Field(description="Park-and-ride stalls", nullable=False, ge=0)
     XCoord: Series[float] = Field(description="X coordinate", nullable=False)
     YCoord: Series[float] = Field(description="Y coordinate", nullable=False)
@@ -28,7 +28,7 @@ class ParkRideNodes(DataFrameModel):
 
     ZoneID: Series[int] = Field(description="Zone number (node i)", nullable=False, unique=True)
     NodeID: Series[int] = Field(description="Zone ordinal of the lot", nullable=False)
-    External: Series[float] = Field(description="External station flag", nullable=True)
+    External: Series[float] = Field(description="External station flag (the zone node's Processing); null when the node has none", nullable=True)
     Capacity: Series[float] = Field(description="Stalls", nullable=False, ge=0)
     XCoord: Series[float] = Field(description="X coordinate", nullable=False)
     YCoord: Series[float] = Field(description="Y coordinate", nullable=False)
