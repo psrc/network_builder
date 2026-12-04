@@ -21,12 +21,18 @@ class Stage:
     None for attributes that are not a single DataFrame (services,
     emme_project, the hov_tables dict, ...). Dicts of tables are validated
     per key with schemas.KEYED_SCHEMAS.
+
+    always_run  True for stages a resumed run (--start-at) never skips:
+                the output writers, the Emme bank and loading, and stages
+                that set up folders or check inputs. They run from what is
+                in the context; their tables are never loaded.
     """
 
     name: str = ""
     scope: str = "run"
     requires: dict[str, type | None] = {}
     produces: dict[str, type | None] = {}
+    always_run: bool = False
 
     def enabled(self, ctx, period=None) -> bool:
         """Whether the stage runs for this build (and period)."""

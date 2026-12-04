@@ -123,6 +123,7 @@ class ProfilingPipeline(Pipeline):
             self._write("00_inputs", label.split(".", 1)[1], df)
 
     def on_stage_complete(self, stage, ctx, period_state):
+        super().on_stage_complete(stage, ctx, period_state)
         prefix = stage.name
         if period_state is not None:
             prefix = f"{stage.name}__{period_state.time_period}"

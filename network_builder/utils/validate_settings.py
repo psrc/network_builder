@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator, validator
+from pydantic import BaseModel, field_validator, model_validator, validator
 from typing import List, Optional
 import typing
 from pathlib import Path
@@ -37,6 +37,17 @@ class ValidateSettings(BaseModel):
     def _yaml_off(cls, value):
         # YAML reads a bare `off` as the boolean False.
         return "off" if value is False else value
+
+    # Checkpoints: each stage's tables, saved as parquet so a later run can
+    # resume at a stage (network_builder run --start-at <stage>).
+    save_checkpoints: bool = True
+    checkpoint_dir: Optional[str] = None  # default: <output_dir>/checkpoints
+
+    @model_validator(mode="after")
+    def _default_checkpoint_dir(self):
+        if not self.checkpoint_dir:
+            self.checkpoint_dir = str(Path(self.output_dir) / "checkpoints")
+        return self
 
     # Projects:
     update_network_from_projects: bool

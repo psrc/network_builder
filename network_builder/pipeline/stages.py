@@ -100,6 +100,7 @@ class ValidateInputsStage(Stage):
     """
 
     name = "00_validate_inputs"
+    always_run = True
     requires = {"network_data": None}
 
     def run(self, ctx, period_state=None):
@@ -163,6 +164,7 @@ class BuildTurnsStage(Stage):
 
 class CreateEmmeBankStage(EmmeNetworkStage):
     name = "05_create_emme_bank"
+    always_run = True
     requires = {"file_system": None}
     produces = {"emme_project": None}
 
@@ -191,6 +193,7 @@ class PreparePeriodDirStage(EmmeNetworkStage):
     """Create (or empty) shapefiles/<period>."""
 
     name = "10_prepare_period_dir"
+    always_run = True
     scope = "period"
     requires = {"file_system": None}
 
@@ -263,6 +266,7 @@ class TraceTransitStage(EmmeNetworkStage):
 
 class WriteTransitSegmentsStage(EmmeNetworkStage):
     name = "15_write_transit_segments_csv"
+    always_run = True
     scope = "period"
     requires = {"transit_segments": TransitSegments}
 
@@ -297,6 +301,7 @@ class BuildZoneTablesStage(AmOnlyStage):
 
 class WriteZoneFilesStage(AmOnlyStage):
     name = "17_write_zone_files"
+    always_run = True
     requires = {"taz_index": TazIndex, "p_r_nodes": ParkRideNodes, "fare_zones": None}
 
     def run(self, ctx, period_state=None):
@@ -314,6 +319,7 @@ class BuildHeadwaysStage(AmOnlyStage):
 
 class WriteHeadwaysStage(AmOnlyStage):
     name = "19_write_headways"
+    always_run = True
     requires = {"headways": Headways}
 
     def run(self, ctx, period_state=None):
@@ -331,6 +337,7 @@ class BuildTransitStopsStage(AmOnlyStage):
 
 class WriteTransitStopsStage(AmOnlyStage):
     name = "21_write_transit_stops"
+    always_run = True
     requires = {"transit_stops": TransitStops}
 
     def run(self, ctx, period_state=None):
@@ -368,6 +375,7 @@ class FinalizeLinksStage(EmmeNetworkStage):
 
 class WritePeriodShapefilesStage(EmmeNetworkStage):
     name = "24_write_period_shapefiles"
+    always_run = True
     scope = "period"
     requires = {"model_links": FinalLinks, "model_nodes": ModelNodes}
 
@@ -385,6 +393,7 @@ class WritePeriodShapefilesStage(EmmeNetworkStage):
 
 class LoadEmmePeriodStage(EmmeNetworkStage):
     name = "25_load_emme_period"
+    always_run = True
     scope = "period"
     requires = {
         "emme_project": None,
@@ -411,6 +420,7 @@ class LoadEmmePeriodStage(EmmeNetworkStage):
 
 class ExportBuildFilesStage(EmmeNetworkStage):
     name = "26_export_build_files"
+    always_run = True
     scope = "period"
     requires = {"emme_project": None}
 

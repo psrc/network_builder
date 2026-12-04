@@ -8,6 +8,13 @@ changes the tables.
 Then each produced table is trimmed to its schema's columns, plus the
 columns named in the config's column lists, whatever schema_validation is:
 the schemas list every column later stages use.
+
+With a CheckpointStore, each stage's tables are saved after it completes
+(on_stage_complete), and a run can resume at a stage (start_at): the
+stages before it are not run; their tables are loaded from the
+checkpoints instead and validated like a first stage's inputs. Stages
+with always_run (the output writers, the Emme bank and loading) run even
+then, from what is in the context.
 """
 
 from __future__ import annotations
@@ -15,6 +22,9 @@ from __future__ import annotations
 import datetime
 from dataclasses import fields
 
+import pandas as pd
+
+from network_builder.pipeline.checkpoints import CheckpointError
 from network_builder.pipeline.context import PeriodState
 
 _PERIOD_FIELDS = {f.name for f in fields(PeriodState)}
@@ -27,9 +37,11 @@ class StageError(RuntimeError):
 class Pipeline:
     """Run-scope stages in order, then the period stages for each time period."""
 
-    def __init__(self, run_stages, period_stages):
+    def __init__(self, run_stages, period_stages, checkpoints=None, save_checkpoints=True):
         self.run_stages = list(run_stages)
         self.period_stages = list(period_stages)
+        self.checkpoints = checkpoints  # CheckpointStore or None
+        self.save_checkpoints = save_checkpoints and checkpoints is not None
         for stage in self.run_stages:
             if stage.scope != "run":
                 raise ValueError(f"{stage.name} has scope {stage.scope!r}; expected 'run'")
@@ -41,21 +53,132 @@ class Pipeline:
         if dupes:
             raise ValueError(f"duplicate stage names: {dupes}")
 
+    def stage(self, name):
+        """The stage called name; ValueError naming the stages if none is."""
+        for stage in self.run_stages + self.period_stages:
+            if stage.name == name:
+                return stage
+        names = ", ".join(s.name for s in self.run_stages + self.period_stages)
+        raise ValueError(f"Unknown stage {name!r}. Stages: {names}")
+
+    def skipped_stages(self, start_at):
+        """(run stages, period stages) a resume at start_at does not run.
+
+        Their tables are loaded from the checkpoints; always_run stages
+        among them still run.
+        """
+        start = self.stage(start_at)
+        if start.scope == "run":
+            return self.run_stages[: self.run_stages.index(start)], []
+        return list(self.run_stages), self.period_stages[: self.period_stages.index(start)]
+
     # ------------------------------------------------------------------ #
-    def run(self, ctx):
-        """Run every enabled stage. Returns ctx."""
+    def run(self, ctx, start_at=None, stop_after=None, periods=None):
+        """Run the stages. Returns ctx.
+
+        start_at    resume at this stage (needs checkpoints): the stages
+                    before it are loaded, not run (except always_run ones).
+                    For a period stage, every run stage is loaded and each
+                    period resumes at that stage.
+        stop_after  stop after this stage (for a period stage, after it in
+                    each period). Checkpoints are still saved.
+        periods     run only these time periods (default: all of
+                    config.time_periods, in that order).
+        """
+        all_periods = list(ctx.config.time_periods)
+        if periods is None:
+            periods = all_periods
+        else:
+            unknown = [p for p in periods if p not in all_periods]
+            if unknown:
+                raise ValueError(
+                    f"Unknown time period(s) {unknown}; config.time_periods is {all_periods}"
+                )
+            periods = [p for p in all_periods if p in periods]
+
+        stop = self.stage(stop_after) if stop_after else None
+        skip = set()
+        if start_at:
+            if self.checkpoints is None:
+                raise CheckpointError(f"Cannot resume at {start_at}: no checkpoint dir")
+            run_skip, period_skip = self.skipped_stages(start_at)
+            skip = {s.name for s in run_skip + period_skip}
+            order = [s.name for s in self.run_stages + self.period_stages]
+            if stop is not None and order.index(stop.name) < order.index(start_at):
+                raise ValueError(f"--stop-after {stop.name} comes before --start-at {start_at}")
+        if self.save_checkpoints:
+            if start_at:
+                self.checkpoints.start_resume(
+                    self._rewritten_keys(start_at, periods), start_at, periods
+                )
+            else:
+                self.checkpoints.start_full_run()
+
         self._first_stage_ran = False
+        self._start_at = start_at
         for stage in self.run_stages:
-            self._run_stage(stage, ctx, None)
-        for time_period in ctx.config.time_periods:
+            if stage.name in skip and not stage.always_run:
+                self._load_stage(stage, ctx, None)
+            else:
+                self._run_stage(stage, ctx, None)
+            if stage is stop:
+                self._log(ctx, "Stopping after stage %s (--stop-after)", stage.name)
+                return ctx
+        for time_period in periods:
             period_state = PeriodState(time_period=time_period)
             ctx.periods[time_period] = period_state
             for stage in self.period_stages:
-                self._run_stage(stage, ctx, period_state)
+                if stage.name in skip and not stage.always_run:
+                    self._load_stage(stage, ctx, period_state)
+                else:
+                    self._run_stage(stage, ctx, period_state)
+                if stage is stop:
+                    self._log(ctx, "Stopping %s after stage %s (--stop-after)", time_period, stage.name)
+                    break
         return ctx
 
+    def _rewritten_keys(self, start_at, periods):
+        """Manifest keys a resume at start_at replaces (or makes stale)."""
+        start = self.stage(start_at)
+        stages = self.checkpoints.manifest["stages"]
+        if start.scope == "run":
+            later = {s.name for s in self.run_stages[self.run_stages.index(start):]}
+            # every period's tables were built from the run tables
+            return [k for k in stages if k in later or "/" in k]
+        later = self.period_stages[self.period_stages.index(start):]
+        return [f"{p}/{s.name}" for p in periods for s in later]
+
     def on_stage_complete(self, stage, ctx, period_state) -> None:
-        """Called after each stage that ran. Does nothing yet (checkpoints later)."""
+        """Called after each stage that ran: saves its tables as a checkpoint."""
+        if not self.save_checkpoints:
+            return
+        from network_builder.schemas import KEYED_SCHEMAS
+
+        results = getattr(self, "_validation", {})
+        tables = []
+        for name, schema in stage.produces.items():
+            value = self._get(stage, name, ctx, period_state)
+            if isinstance(value, pd.DataFrame):
+                tables.append(
+                    (name, value, schema.__name__ if schema else None, results.get(name))
+                )
+            elif isinstance(value, dict):
+                keyed = KEYED_SCHEMAS.get(name, {})
+                for key, df in value.items():
+                    if not isinstance(df, pd.DataFrame):
+                        continue
+                    key_schema = keyed.get(key)
+                    tables.append(
+                        (
+                            f"{name}__{key}",
+                            df,
+                            key_schema.__name__ if key_schema else None,
+                            results.get(f"{name}.{key}"),
+                        )
+                    )
+            # anything else (the Emme project) is not a table: not saved
+        period = period_state.time_period if period_state is not None else None
+        self.checkpoints.save_stage(stage.name, period, tables)
 
     def describe(self) -> list[dict]:
         """The ordered stage list with scope, requires and produces."""
@@ -111,10 +234,60 @@ class Pipeline:
 
         self.on_stage_complete(stage, ctx, period_state)
 
-    def _validate(self, stage, declared, ctx, period_state):
-        """Validate the tables in declared ({attribute: schema}) for stage."""
+    def _load_stage(self, stage, ctx, period_state):
+        """Set a skipped stage's tables from its checkpoint, then validate them."""
+        period = period_state.time_period if period_state is not None else None
+        label = stage.name if period is None else f"{stage.name} [{period}]"
+        if not stage.enabled(ctx, period):
+            return
+        store = self.checkpoints
+        entry = store.entry(stage.name, period)
+        if entry is None and period is not None and not (set(stage.produces) & _PERIOD_FIELDS):
+            # A period stage that sets run-level tables (e.g. bike_slope,
+            # computed on the first period only): use the period that ran it.
+            for saved in store.entries_for(stage.name).values():
+                entry = saved
+                break
+        if entry is None:
+            raise CheckpointError(
+                f"Cannot resume at {self._start_at}: no checkpoint for stage {label} "
+                f"in {store.dir}. Resume from an earlier stage, or run the full build."
+            )
+        for name in stage.produces:
+            if name in entry["tables"]:
+                value = store.load_table(stage.name, period, entry, name)
+            else:
+                keys = [t for t in entry["tables"] if t.startswith(f"{name}__")]
+                if not keys:
+                    raise CheckpointError(
+                        f"Cannot resume at {self._start_at}: the checkpoint of stage "
+                        f"{label} has no table '{name}' (in {store.dir})"
+                    )
+                value = {
+                    t[len(name) + 2:]: store.load_table(stage.name, period, entry, t)
+                    for t in keys
+                }
+            self._set(name, value, ctx, period_state)
+        self._log(ctx, "Stage %s loaded from checkpoint (completed %s)", label, entry["completed_at"])
+        # Loaded tables are this run's inputs: check them like a first
+        # stage's inputs (the first stage that runs then skips that check).
+        self._validate(stage, stage.produces, ctx, period_state, suffix="loaded")
+        self._first_stage_ran = True
+
+    @staticmethod
+    def _log(ctx, message, *args):
+        if ctx.logger is not None:
+            ctx.logger.info(message, *args)
+
+    def _validate(self, stage, declared, ctx, period_state, suffix=None):
+        """Validate the tables in declared ({attribute: schema}) for stage.
+
+        Sets self._validation to {attribute or "attribute.key": "pass",
+        "warn" or "off"} for the tables that have a schema.
+        """
         mode = getattr(ctx.config, "schema_validation", "warn")
-        if mode == "off" or not declared:
+        self._validation = {}
+        if not declared:
             return
         tables = []
         for name, schema in declared.items():
@@ -127,6 +300,9 @@ class Pipeline:
                 for key, key_schema in KEYED_SCHEMAS.get(name, {}).items():
                     if value.get(key) is not None:
                         tables.append((f"{name}.{key}", key_schema, value[key]))
+        if mode == "off":
+            self._validation = {label: "off" for label, _, _ in tables}
+            return
         if not tables:
             return
 
@@ -135,11 +311,16 @@ class Pipeline:
         prefix = stage.name
         if period_state is not None:
             prefix = f"{stage.name}__{period_state.time_period}"
+        if suffix:
+            prefix = f"{prefix}__{suffix}"
         failures_dir = None
         if getattr(ctx, "file_system", None) is not None:
             failures_dir = ctx.file_system.log_dir / "schema_failures"
         for label, schema, df in tables:
-            validate_table(schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir)
+            failures = validate_table(
+                schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir
+            )
+            self._validation[label] = "pass" if failures is None else "warn"
 
     def _trim(self, stage, ctx, period_state):
         """Drop the columns the produced tables' schemas do not declare."""

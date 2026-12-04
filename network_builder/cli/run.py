@@ -14,6 +14,7 @@ from network_builder.utils.file_system import FileSystem
 from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
 from network_builder.pipeline import BuildContext, default_pipeline
+from network_builder.pipeline.checkpoints import CheckpointError, CheckpointStore, config_hash
 from network_builder.schemas import DataError
 
 
@@ -31,7 +32,29 @@ def add_run_args(parser, multiprocess=True):
     parser.add_argument(
         "--list-stages",
         action="store_true",
-        help="print the pipeline stages in run order and exit",
+        help="print the pipeline stages in run order and exit; with -c, also "
+        "show which stages have a valid checkpoint",
+    )
+    parser.add_argument(
+        "--start-at",
+        metavar="STAGE",
+        help="resume at this stage: load the earlier stages' tables from the "
+        "checkpoints instead of running them (output stages always run)",
+    )
+    parser.add_argument(
+        "--stop-after",
+        metavar="STAGE",
+        help="stop after this stage (checkpoints are still saved)",
+    )
+    parser.add_argument(
+        "--periods",
+        metavar="AM,PM",
+        help="run only these time periods (comma-separated)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="resume even if the configs changed since the checkpoints were saved",
     )
 
 
@@ -48,6 +71,34 @@ def format_stages(description):
     return "\n".join(lines)
 
 
+def checkpoint_status(pipeline, store, periods):
+    """Per stage: which periods (or the run) have a valid checkpoint."""
+    lines = []
+    if store.manifest is None:
+        return [f"No checkpoints in {store.dir}"]
+    stale = store.manifest.get("config_hash") != store.config_hash
+    lines.append(
+        f"Checkpoints in {store.dir} (saved from git {store.manifest.get('git_commit')}, "
+        f"started {store.manifest.get('started_at')})"
+    )
+    if stale:
+        lines.append("  The configs changed since: a resume needs --force.")
+    for stage in pipeline.run_stages:
+        entry = store.valid_entry(stage.name)
+        state = f"saved {entry['completed_at']}" if entry else "-"
+        lines.append(f"  {stage.name:<34} {state}")
+    for stage in pipeline.period_stages:
+        saved = [p for p in periods if store.valid_entry(stage.name, p)]
+        state = "saved: " + ",".join(saved) if saved else "-"
+        lines.append(f"  {stage.name:<34} {state}")
+    return lines
+
+
+def load_config(configs_dir):
+    config = yaml.safe_load(open(Path(f"{configs_dir}/config.yaml")))
+    return ValidateSettings(**config)
+
+
 def run(args):
     """
     Implements the 'run' sub-command, which
@@ -55,27 +106,44 @@ def run(args):
     configs.
     """
     if args.list_stages:
-        print(format_stages(default_pipeline().describe()))
+        pipeline = default_pipeline()
+        print(format_stages(pipeline.describe()))
+        if args.configs_dir:
+            config = load_config(args.configs_dir)
+            store = CheckpointStore(config.checkpoint_dir, config_hash(args.configs_dir))
+            print()
+            print("\n".join(checkpoint_status(pipeline, store, config.time_periods)))
         sys.exit()
 
     pd.options.display.float_format = "{:.4f}".format
     mp.freeze_support()
-    build_network(args.configs_dir)
+    periods = [p.strip() for p in args.periods.split(",")] if args.periods else None
+    build_network(
+        args.configs_dir,
+        start_at=args.start_at,
+        stop_after=args.stop_after,
+        periods=periods,
+        force=args.force,
+    )
     sys.exit()
 
 
-def build_context(configs_dir):
-    """Load the config and inputs, and return a BuildContext ready to run."""
-    config = yaml.safe_load(open(Path(f"{configs_dir}/config.yaml")))
+def build_context(configs_dir, config=None, wipe_mode="full"):
+    """Load the config and inputs, and return a BuildContext ready to run.
+
+    wipe_mode "resume" keeps the checkpoint dir (see FileSystem).
+    """
+    if config is None:
+        config = load_config(configs_dir)
     tables_config = yaml.safe_load(open(Path(f"{configs_dir}/tables_config.yaml")))
-    config = ValidateSettings(**config)
     tables_config = ValidateTableSettings(**tables_config)
 
-    file_system = FileSystem(config, configs_dir)
+    file_system = FileSystem(config, configs_dir, wipe_mode=wipe_mode)
 
     logger = setup_custom_logger("main_logger", file_system, config)
     logger.info("Network Builder Started")
     logger.info(f"Configs Dir set to {configs_dir}")
+    file_system.set_logger(logger)
 
     network_data = NetworkData(config, tables_config)
     logger.info("Finished data import")
@@ -99,17 +167,80 @@ def build_context(configs_dir):
     )
 
 
-def build_network(configs_dir):
+def preflight_resume(pipeline, store, config, start_at, force):
+    """Check a resume before anything is removed or loaded.
+
+    Raises CheckpointError when the manifest is missing, the configs
+    changed (without force) or a skipped run stage has no checkpoint.
+    Period stages are checked as they are loaded (whether they ran can
+    depend on the inputs).
+    """
+    store.check_resume(force=force)
+    run_skip, _ = pipeline.skipped_stages(start_at)
+    probe = BuildContext(config=config)
+    for stage in run_skip:
+        if stage.always_run:
+            continue
+        try:
+            enabled = stage.enabled(probe)
+        except AttributeError:  # needs more than the config
+            continue
+        if enabled and store.valid_entry(stage.name) is None:
+            raise CheckpointError(
+                f"Cannot resume at {start_at}: no valid checkpoint for stage "
+                f"{stage.name} in {store.dir}. Resume from an earlier stage, or "
+                "run the full build."
+            )
+
+
+def build_network(configs_dir, start_at=None, stop_after=None, periods=None, force=False):
     start_time = datetime.datetime.now()
 
-    ctx = build_context(configs_dir)
+    config = load_config(configs_dir)
+    pipeline = default_pipeline()
+    store = None
+    if config.save_checkpoints or start_at:
+        store = CheckpointStore(config.checkpoint_dir, config_hash(configs_dir))
+    pipeline.checkpoints = store
+    pipeline.save_checkpoints = bool(config.save_checkpoints and store is not None)
     try:
-        default_pipeline().run(ctx)
+        # Check the stage names (and a resume) before removing any output.
+        for name in (start_at, stop_after):
+            if name:
+                pipeline.stage(name)
+        unknown = [p for p in periods or [] if p not in config.time_periods]
+        if unknown:
+            raise ValueError(
+                f"Unknown time period(s) {unknown}; config time_periods is {config.time_periods}"
+            )
+        if start_at and stop_after:
+            order = [st.name for st in pipeline.run_stages + pipeline.period_stages]
+            if order.index(stop_after) < order.index(start_at):
+                raise ValueError(f"--stop-after {stop_after} comes before --start-at {start_at}")
+        if start_at:
+            preflight_resume(pipeline, store, config, start_at, force)
+    except (ValueError, CheckpointError) as exc:
+        print(f"Cannot run: {exc}")
+        sys.exit(2)
+
+    ctx = build_context(configs_dir, config, wipe_mode="resume" if start_at else "full")
+    if start_at:
+        ctx.logger.info("Resuming at stage %s from checkpoints in %s", start_at, store.dir)
+        if store.manifest.get("config_hash") != store.config_hash:
+            ctx.logger.warning(
+                "The configs changed since the checkpoints were saved; resuming anyway (--force)."
+            )
+    try:
+        pipeline.run(ctx, start_at=start_at, stop_after=stop_after, periods=periods)
     except DataError as exc:
         # Data errors were logged row by row by the schema check.
         ctx.logger.error("Build stopped: %s", exc)
         print(f"Build stopped: {exc}")
         sys.exit(1)
+    except CheckpointError as exc:
+        ctx.logger.error("Build stopped: %s", exc)
+        print(f"Build stopped: {exc}")
+        sys.exit(2)
 
     end_time = datetime.datetime.now()
     elapsed_total = end_time - start_time

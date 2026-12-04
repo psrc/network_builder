@@ -21,7 +21,7 @@ classifiers = [
 dependencies = [
     "geopandas==1.1.1",
     "pandas>=2.3.3,<3",
-    "pyarrow>=22.0.0",
+    "pyarrow>=21,<22",  # 22+ needs numpy 2; numpy stays 1.26.2 for Emme
     "pydantic>=2.12.5",
     "sqlalchemy>=2.0.45",
     "networkx>=3.5",
