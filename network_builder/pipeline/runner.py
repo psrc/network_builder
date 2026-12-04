@@ -351,7 +351,7 @@ class Pipeline:
         Sets self._validation to {attribute or "attribute.key": "pass",
         "warn" or "off"} for the tables that have a schema.
         """
-        mode = getattr(ctx.config, "schema_validation", "warn")
+        mode = getattr(ctx.config, "schema_validation", "error")
         self._validation = {}
         if not declared:
             return

@@ -14,9 +14,10 @@ Passes (exit 0) when every build finishes, every comparison passes and no
 stage changed one of its input tables (no "Mutation:" line in the run
 log). Prints the run time of each build.
 
---log-data-errors: log the data errors (negative lane counts) without
-stopping the build. For input snapshots with known data errors, such as
-the frozen asim inputs.
+--log-data-errors: log the data errors (failures on stop_on_failure
+columns: negative lane counts) without stopping the build; any other
+schema failure still stops it. For input snapshots with known data
+errors, such as the frozen asim inputs.
 """
 
 from __future__ import annotations
@@ -41,15 +42,33 @@ def child(argv):
     import geopandas  # noqa: F401  (before the Emme modules)
 
     if known.log_data_errors:
+        import pandera.errors as pa_errors
+
+        import network_builder.schemas as schemas
         import network_builder.schemas.validate as validate
 
         report = validate._report_stops
+        validate_table = validate.validate_table
 
         def log_only(*args, **kwargs):
             report(*args, **kwargs)
             return 0
 
+        def tolerate_data_errors(model, df, label, mode, logger=None, failures_dir=None):
+            # Failures only on stop_on_failure columns (the known data
+            # errors) are logged and passed; any other failure still
+            # stops the build in "error" mode.
+            try:
+                return validate_table(model, df, label, mode, logger, failures_dir)
+            except pa_errors.SchemaErrors as exc:
+                stop = set(validate.columns_with(model, "stop_on_failure"))
+                if exc.failure_cases["column"].isin(stop).all():
+                    return exc.failure_cases
+                raise
+
         validate._report_stops = log_only
+        validate.validate_table = tolerate_data_errors
+        schemas.validate_table = tolerate_data_errors
 
     from network_builder.cli import run as run_cmd
 

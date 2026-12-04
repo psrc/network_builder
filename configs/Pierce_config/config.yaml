@@ -20,6 +20,9 @@ file_gdb_path: H:/Model_Dev/Master_Network/PSRC_Model_Network/network/network.gd
 # Standard user params:
 
 output_dir: C:/NB/B18_4   ########################################################
+# Schema checks after each stage: off | warn (log, write logs/schema_failures, continue;
+# lane counts still stop the build) | error (any failure stops the build)
+schema_validation: error
 #output_dir: pierce_test
 
 number_of_pools: 1  #5

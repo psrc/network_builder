@@ -18,8 +18,9 @@ version: "'dbo.DEFAULT'"
 
 # Handle transit inservice dates from multiple RTPs
 transit_version: 2026
-# schema checks after each stage: off | warn (log, write logs/schema_failures, continue) | error
-schema_validation: warn
+# Schema checks after each stage: off | warn (log, write logs/schema_failures, continue;
+# lane counts still stop the build) | error (any failure stops the build)
+schema_validation: error
  
 
 # you can also choose to export the input data to a file geodatabase. 

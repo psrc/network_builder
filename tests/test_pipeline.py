@@ -170,5 +170,5 @@ def test_schema_validation_setting_accepts_yaml_off():
     value = yaml.safe_load("schema_validation: off")["schema_validation"]
     assert value is False  # what YAML gives for a bare off
     field = ValidateSettings.model_fields["schema_validation"]
-    assert field.default == "warn"
+    assert field.default == "error"
     assert ValidateSettings._yaml_off(value) == "off"

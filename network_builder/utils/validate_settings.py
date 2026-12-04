@@ -28,9 +28,10 @@ class ValidateSettings(BaseModel):
     time_periods: list
     add_channelization: bool
     transit_version: int
-    # Schema checks after each stage: "off", "warn" (log and continue) or
-    # "error" (raise). Validation never changes the tables.
-    schema_validation: typing.Literal["off", "warn", "error"] = "warn"
+    # Schema checks after each stage: "off", "warn" (log and continue; lane
+    # counts still stop the build) or "error" (any failure stops the build).
+    # Validation never changes the tables.
+    schema_validation: typing.Literal["off", "warn", "error"] = "error"
 
     @field_validator("schema_validation", mode="before")
     @classmethod

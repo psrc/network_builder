@@ -25,6 +25,9 @@ file_gdb_path: T:/2021September/Stefan/network.gdb
 # Standard user params:
 
 output_dir: C:/Stefan/networks/test_2023
+# Schema checks after each stage: off | warn (log, write logs/schema_failures, continue;
+# lane counts still stop the build) | error (any failure stops the build)
+schema_validation: error
 
 number_of_pools: 12
 
