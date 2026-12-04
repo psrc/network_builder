@@ -129,7 +129,7 @@ class ThinNetwork(object):
         node_list = [x for x in self.thin_nodes_list if G.has_node(x)]
         for node in node_list:
             if i % 1000 == 0:
-                print("%d Nodes Processed" % (i))
+                self._logger.info("%d Nodes Processed" % (i))
             edges = list(G.edges(node))
             check_edges = self._check_edge_connection_validity(node, edges, G)
             if check_edges:

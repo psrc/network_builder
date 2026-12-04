@@ -133,7 +133,7 @@ def trace_transit(model_links, transit_lines, transit_points, time_period, confi
     table is returned.
     """
     route_id_list = period_route_ids(transit_lines, time_period)
-    print(len(route_id_list))
+    logger.info("%s transit routes run in %s", len(route_id_list), time_period)
     if not route_id_list:
         return None
 
@@ -147,14 +147,12 @@ def trace_transit(model_links, transit_lines, transit_points, time_period, confi
     transit_edges = transit_edges.loc[transit_edges["modes"] != "wk"]
     transit_edges = transit_edges.loc[transit_edges["lanes"] > 0]
     logger.info("number of pools is %s", config.number_of_pools)
+    # The initializer sets the module globals the workers read; it runs in
+    # each worker process only, never in this one.
     pool = mp.Pool(
-        config.number_of_pools,
-        init_transit_segment_pool,
-        [
-            transit_edges,
-            transit_lines,
-            transit_points,
-        ],
+        processes=config.number_of_pools,
+        initializer=init_transit_segment_pool,
+        initargs=(transit_edges, transit_lines, transit_points),
     )
     results = pool.map(
         trace_transit_route,
@@ -215,10 +213,11 @@ def compute_bike_slope(model_links, config, logger):
     # Each link is composed of multiple points, depending on line geometry and length
     # Slope is calculated in direction of link & only considers increases in slope
     link_ids = bike_network["id"].tolist()
+    # init_pool sets module globals in each worker process only.
     bike_pool = mp.Pool(
-        config.number_of_pools,
-        init_pool,
-        [bike_network, elev_dict, config],
+        processes=config.number_of_pools,
+        initializer=init_pool,
+        initargs=(bike_network, elev_dict, config),
     )
     avg_upslope = bike_pool.map(
         calc_slope_parallel,

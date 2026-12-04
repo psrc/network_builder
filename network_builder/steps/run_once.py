@@ -72,11 +72,11 @@ def retain_junctions(junctions):
     return retain_junctions.PSRCjunctID.tolist()
 
 
-def nodes_from_edges(list_of_edges, edges):
+def nodes_from_edges(list_of_edges, edges, logger=None):
     edges = edges[edges.PSRCEdgeID.isin(list_of_edges)]
-    node_list = edges.INode.tolist()
-    print(len(node_list))
-    node_list = node_list + edges.JNode.tolist()
+    if logger is not None:
+        logger.info(" %s tolled edges: their end nodes are kept", len(edges))
+    node_list = edges.INode.tolist() + edges.JNode.tolist()
     return list(set(node_list))
 
 
@@ -88,12 +88,12 @@ def get_potential_thin_nodes(edges):
     return df.index.tolist()
 
 
-def nodes_to_retain(edges, config, network_data):
+def nodes_to_retain(edges, config, network_data, logger=None):
     junctions = retain_junctions(network_data.gdf_Junctions)
     centroids = nodes_from_centroids(network_data.gdf_Junctions, config)
     turn_nodes = nodes_from_turns(network_data.gdf_TurnMovements, edges)
     transit_nodes = nodes_from_transit(network_data.gdf_TransitPoints)
-    edge_nodes = nodes_from_edges(network_data.df_tolls["PSRCEdgeID"].tolist(), edges)
+    edge_nodes = nodes_from_edges(network_data.df_tolls["PSRCEdgeID"].tolist(), edges, logger)
     return turn_nodes + centroids + transit_nodes + junctions + edge_nodes
 
 
@@ -115,7 +115,7 @@ def thin_network(edges, network_data, config, logger):
     """
     logger.info("Start network thinning")
     start_edge_count = len(edges)
-    retain_nodes = nodes_to_retain(edges, config, network_data)
+    retain_nodes = nodes_to_retain(edges, config, network_data, logger)
     potential_thin_nodes = get_potential_thin_nodes(edges)
     potential_thin_nodes = [x for x in potential_thin_nodes if x not in retain_nodes]
     logger.info(" %s Potential nodes to thin", len(potential_thin_nodes))

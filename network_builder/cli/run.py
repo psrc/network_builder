@@ -52,6 +52,11 @@ def add_run_args(parser, multiprocess=True):
         help="run only these time periods (comma-separated)",
     )
     parser.add_argument(
+        "--debug-mutation-check",
+        action="store_true",
+        help="warn when a stage changes one of its input tables (slow)",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="resume even if the configs changed since the checkpoints were saved",
@@ -124,6 +129,7 @@ def run(args):
         stop_after=args.stop_after,
         periods=periods,
         force=args.force,
+        debug_mutation_check=args.debug_mutation_check,
     )
     sys.exit()
 
@@ -208,10 +214,15 @@ def preflight_resume(pipeline, store, config, start_at, force):
                 )
 
 
-def build_network(configs_dir, start_at=None, stop_after=None, periods=None, force=False):
+def build_network(
+    configs_dir, start_at=None, stop_after=None, periods=None, force=False,
+    debug_mutation_check=False,
+):
     start_time = datetime.datetime.now()
 
     config = load_config(configs_dir)
+    if debug_mutation_check:
+        config.debug_mutation_check = True
     pipeline = default_pipeline()
     store = None
     if config.save_checkpoints or start_at:
@@ -235,7 +246,8 @@ def build_network(configs_dir, start_at=None, stop_after=None, periods=None, for
         if start_at:
             preflight_resume(pipeline, store, config, start_at, force)
     except (ValueError, CheckpointError) as exc:
-        print(f"Cannot run: {exc}")
+        # Before the logger exists (nothing has been removed or written).
+        print(f"Cannot run: {exc}", file=sys.stderr)
         sys.exit(2)
 
     # A resume past 00_validate_inputs loads the input tables from its
@@ -261,11 +273,9 @@ def build_network(configs_dir, start_at=None, stop_after=None, periods=None, for
     except DataError as exc:
         # Data errors were logged row by row by the schema check.
         ctx.logger.error("Build stopped: %s", exc)
-        print(f"Build stopped: {exc}")
         sys.exit(1)
     except CheckpointError as exc:
         ctx.logger.error("Build stopped: %s", exc)
-        print(f"Build stopped: {exc}")
         sys.exit(2)
 
     end_time = datetime.datetime.now()
@@ -275,7 +285,7 @@ def build_network(configs_dir, start_at=None, stop_after=None, periods=None, for
     )
     ctx.logger.info("TOTAL RUN TIME %s" % str(elapsed_total))
 
-    print("Done!")
+    ctx.logger.info("Done!")
 
 
 if __name__ == "__main__":

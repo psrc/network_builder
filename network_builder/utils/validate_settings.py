@@ -38,6 +38,10 @@ class ValidateSettings(BaseModel):
         # YAML reads a bare `off` as the boolean False.
         return "off" if value is False else value
 
+    # Debugging: hash each stage's required tables before and after it runs
+    # and warn when a stage changed one (slow; also --debug-mutation-check).
+    debug_mutation_check: bool = False
+
     # Checkpoints: each stage's tables, saved as parquet so a later run can
     # resume at a stage (network_builder run --start-at <stage>).
     save_checkpoints: bool = True

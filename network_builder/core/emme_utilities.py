@@ -146,10 +146,9 @@ class EmmeNetwork(object):
                             line.LineID, line.VehicleType, [segs.INode, segs.JNode]
                         )
                     except Exception as ex:
-                        print(ex)
                         self._logger.warning(
-                            "Failed to create line %s for %s time period."
-                            % (line.LineID, self.time_period)
+                            "Failed to create line %s for %s time period: %s"
+                            % (line.LineID, self.time_period, ex)
                         )
                         sys.exit()
 
@@ -160,10 +159,9 @@ class EmmeNetwork(object):
                             line.LineID, line.VehicleType, nodes
                         )
                     except Exception as ex:
-                        print(ex)
                         self._logger.warning(
-                            "Failed to create line %s for %s time period."
-                            % (line.LineID, self.time_period)
+                            "Failed to create line %s for %s time period: %s"
+                            % (line.LineID, self.time_period, ex)
                         )
                         sys.exit()
 

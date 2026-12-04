@@ -119,21 +119,20 @@ def write_transit_segments_csv(transit_segments, time_period, file_system):
 def write_period_shapefiles(model_links, model_nodes, time_period, file_system):
     """Write shapefiles/<P>/<P>_junctions.shp and <P>_edges.shp.
 
-    Sets geopandas' io_engine to "fiona" (pyogrio caused an error here).
+    Written with the fiona engine (pyogrio caused an error here); the
+    input GDB is read with geopandas' default engine (pyogrio).
     The edges are written with a fresh 0..n-1 index; the caller's
     model_links is not changed.
     """
-    # using pyogrio driver was causing an error here.
-    # but need to use it earlier to import from file gdb.
-    gpd.options.io_engine = "fiona"
-
     model_nodes.to_file(file_system.shapefile_dir/time_period/f"{time_period}_junctions.shp",
         driver="ESRI Shapefile",
+        engine="fiona",
     )
 
     model_links = model_links.reset_index(drop=True)
     model_links.to_file(file_system.shapefile_dir/time_period/f"{time_period}_edges.shp",
         driver="ESRI Shapefile",
+        engine="fiona",
     )
 
 

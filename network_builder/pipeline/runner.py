@@ -217,11 +217,18 @@ class Pipeline:
             self._validate(stage, inputs, ctx, period_state)
         self._first_stage_ran = True
 
+        check_mutation = bool(getattr(ctx.config, "debug_mutation_check", False))
+        if check_mutation:
+            inputs_before = self._snapshot_inputs(stage, ctx, period_state)
+
         if logger is not None:
             logger.info("Stage %s started", label)
         start = datetime.datetime.now()
         stage.run(ctx, period_state)
         elapsed = datetime.datetime.now() - start
+
+        if check_mutation:
+            self._report_mutations(label, inputs_before, ctx)
 
         for name in stage.produces:
             if self._get(stage, name, ctx, period_state) is None:
@@ -235,6 +242,58 @@ class Pipeline:
         self._trim(stage, ctx, period_state)
 
         self.on_stage_complete(stage, ctx, period_state)
+
+    # ------------------------------------------------------------------ #
+    # debug_mutation_check
+    # ------------------------------------------------------------------ #
+    def _snapshot_inputs(self, stage, ctx, period_state):
+        """[(label, object, fingerprint or {key: id(table)})] for the required tables.
+
+        Containers (dicts, NetworkData) are recorded by the identity of
+        each table they hold, so replacing or adding a table in them is
+        caught as well as changing a table.
+        """
+        from network_builder.pipeline.mutation import fingerprint, table_views
+
+        snapshot = []
+        for name in stage.requires:
+            value = self._get(stage, name, ctx, period_state)
+            views = table_views(name, value)
+            if not isinstance(value, pd.DataFrame) and views:
+                snapshot.append((name, value, {k: id(v) for k, v in views.items()}))
+            for label, df in views.items():
+                snapshot.append((label, df, fingerprint(df)))
+        return snapshot
+
+    def _report_mutations(self, stage_label, snapshot, ctx):
+        """Log a warning for each required table the stage changed."""
+        from network_builder.pipeline.mutation import describe_change, fingerprint, table_views
+
+        found = getattr(self, "mutations", None)
+        if found is None:
+            found = self.mutations = []
+        for label, obj, before in snapshot:
+            if isinstance(obj, pd.DataFrame):
+                changes = describe_change(before, fingerprint(obj))
+            else:
+                after = {k: id(v) for k, v in table_views(label, obj).items()}
+                changes = []
+                added = sorted(set(after) - set(before))
+                removed = sorted(set(before) - set(after))
+                replaced = sorted(k for k in after if k in before and after[k] != before[k])
+                if added:
+                    changes.append("tables added: " + ", ".join(added))
+                if removed:
+                    changes.append("tables removed: " + ", ".join(removed))
+                if replaced:
+                    changes.append("tables replaced: " + ", ".join(replaced))
+            if changes:
+                found.append((stage_label, label, changes))
+                if ctx.logger is not None:
+                    ctx.logger.warning(
+                        "Mutation: stage %s changed its input %s: %s",
+                        stage_label, label, "; ".join(changes),
+                    )
 
     def _load_stage(self, stage, ctx, period_state):
         """Set a skipped stage's tables from its checkpoint, then validate them."""
