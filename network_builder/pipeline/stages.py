@@ -4,12 +4,13 @@ Each stage reads its inputs from the BuildContext / PeriodState, calls one
 step function from network_builder.steps and assigns the results. The order
 is set in network_builder.pipeline (RUN_STAGES, PERIOD_STAGES).
 
-Importing this module imports the Emme modules (through steps.outputs).
+Importing this module does not import the Emme modules (inro): the Emme
+stages (05_create_emme_bank, 25_load_emme_period, 26_export_build_files)
+import them when they run.
 """
 
 from __future__ import annotations
 
-from network_builder.core.emme_utilities import EmmeProject
 from network_builder.pipeline.stage import Stage
 from network_builder.utils.data_sources import NetworkData
 from network_builder.schemas import (
@@ -64,21 +65,22 @@ from network_builder.steps.run_once import (
 # --------------------------------------------------------------------------- #
 # Conditions
 # --------------------------------------------------------------------------- #
-class EmmeNetworkStage(Stage):
-    """A stage that runs only when config.create_emme_network is true.
-
-    TODO: everything from the HOV system onward (per-period networks, build
-    files, shapefiles, transit segments) depends on create_emme_network,
-    even the outputs that do not need Emme. Kept as is for now.
-
-    Subclasses add their own condition in when().
-    """
+class ConditionalStage(Stage):
+    """A stage with an extra condition, when(ctx, period)."""
 
     def enabled(self, ctx, period=None) -> bool:
-        return bool(ctx.config.create_emme_network) and self.when(ctx, period)
+        return self.when(ctx, period)
 
     def when(self, ctx, period=None) -> bool:
         return True
+
+
+class EmmeStage(ConditionalStage):
+    """A stage that uses Emme: runs only when config.create_emme_network is
+    true (and its own when()). The other stages run either way."""
+
+    def enabled(self, ctx, period=None) -> bool:
+        return bool(ctx.config.create_emme_network) and self.when(ctx, period)
 
 
 def period_has_routes(ctx, period) -> bool:
@@ -165,7 +167,7 @@ class BuildTurnsStage(Stage):
         )
 
 
-class CreateEmmeBankStage(EmmeNetworkStage):
+class CreateEmmeBankStage(EmmeStage):
     name = "05_create_emme_bank"
     always_run = True
     requires = {"file_system": None}
@@ -173,13 +175,15 @@ class CreateEmmeBankStage(EmmeNetworkStage):
 
     def run(self, ctx, period_state=None):
         ctx.logger.info("creating emme bank")
+        from network_builder.core.emme_utilities import EmmeProject
+
         create_emme_bank(ctx.file_system, ctx.config)
         ctx.emme_project = EmmeProject(
             ctx.file_system.emme_dir/"emme_networks/emme_networks.emp"
         )
 
 
-class BuildHovSystemStage(EmmeNetworkStage):
+class BuildHovSystemStage(ConditionalStage):
     name = "06_build_hov_system"
     requires = {"edges": ThinnedEdges, "junctions": ThinnedJunctions}
     produces = {"hov_tables": None, "edges": HOVFlaggedEdges}
@@ -192,7 +196,7 @@ class BuildHovSystemStage(EmmeNetworkStage):
 # --------------------------------------------------------------------------- #
 # Period-scope stages
 # --------------------------------------------------------------------------- #
-class PreparePeriodDirStage(EmmeNetworkStage):
+class PreparePeriodDirStage(ConditionalStage):
     """Create (or empty) shapefiles/<period>."""
 
     name = "10_prepare_period_dir"
@@ -205,7 +209,7 @@ class PreparePeriodDirStage(EmmeNetworkStage):
         ctx.file_system.create_directory([period_dir])
 
 
-class AssemblePeriodNetworkStage(EmmeNetworkStage):
+class AssemblePeriodNetworkStage(ConditionalStage):
     name = "11_assemble_period_network"
     scope = "period"
     requires = {"edges": HOVFlaggedEdges, "junctions": ThinnedJunctions, "hov_tables": None}
@@ -218,7 +222,7 @@ class AssemblePeriodNetworkStage(EmmeNetworkStage):
         )
 
 
-class BuildModelLinksStage(EmmeNetworkStage):
+class BuildModelLinksStage(ConditionalStage):
     name = "12_build_model_links"
     scope = "period"
     requires = {"tod_edges": None, "tod_junctions": ThinnedJunctions}
@@ -234,7 +238,7 @@ class BuildModelLinksStage(EmmeNetworkStage):
         )
 
 
-class AddLinkWeightStage(EmmeNetworkStage):
+class AddLinkWeightStage(ConditionalStage):
     name = "13_add_link_weight"
     scope = "period"
     requires = {"model_links": ModelLinks}
@@ -244,7 +248,7 @@ class AddLinkWeightStage(EmmeNetworkStage):
         period_state.model_links = add_link_weight(period_state.model_links)
 
 
-class TraceTransitStage(EmmeNetworkStage):
+class TraceTransitStage(ConditionalStage):
     """Runs only when the period has transit routes; otherwise
     transit_segments stays None."""
 
@@ -267,7 +271,7 @@ class TraceTransitStage(EmmeNetworkStage):
         )
 
 
-class WriteTransitSegmentsStage(EmmeNetworkStage):
+class WriteTransitSegmentsStage(ConditionalStage):
     name = "15_write_transit_segments_csv"
     always_run = True
     scope = "period"
@@ -282,7 +286,7 @@ class WriteTransitSegmentsStage(EmmeNetworkStage):
         )
 
 
-class AmOnlyStage(EmmeNetworkStage):
+class AmOnlyStage(ConditionalStage):
     """Runs once, on the AM period."""
 
     scope = "period"
@@ -347,7 +351,7 @@ class WriteTransitStopsStage(AmOnlyStage):
         write_transit_stops(ctx.transit_stops, ctx.file_system)
 
 
-class ComputeBikeSlopeStage(EmmeNetworkStage):
+class ComputeBikeSlopeStage(ConditionalStage):
     """TODO: bike slope is computed on the first period's links (again on a
     later period only while the result is empty) and joined by (i, j) to
     every period's links. Kept as is for now."""
@@ -365,7 +369,7 @@ class ComputeBikeSlopeStage(EmmeNetworkStage):
         ctx.bike_slope = compute_bike_slope(period_state.model_links, ctx.config, ctx.logger)
 
 
-class FinalizeLinksStage(EmmeNetworkStage):
+class FinalizeLinksStage(ConditionalStage):
     name = "23_finalize_links"
     scope = "period"
     requires = {"model_links": WeightedLinks}
@@ -376,7 +380,7 @@ class FinalizeLinksStage(EmmeNetworkStage):
         period_state.model_links = finalize_links(period_state.model_links, bike_slope)
 
 
-class WritePeriodShapefilesStage(EmmeNetworkStage):
+class WritePeriodShapefilesStage(ConditionalStage):
     name = "24_write_period_shapefiles"
     always_run = True
     scope = "period"
@@ -394,7 +398,7 @@ class WritePeriodShapefilesStage(EmmeNetworkStage):
         )
 
 
-class LoadEmmePeriodStage(EmmeNetworkStage):
+class LoadEmmePeriodStage(EmmeStage):
     name = "25_load_emme_period"
     always_run = True
     scope = "period"
@@ -421,7 +425,7 @@ class LoadEmmePeriodStage(EmmeNetworkStage):
         )
 
 
-class ExportBuildFilesStage(EmmeNetworkStage):
+class ExportBuildFilesStage(EmmeStage):
     name = "26_export_build_files"
     always_run = True
     scope = "period"

@@ -162,6 +162,17 @@ def test_pipeline_core_does_not_import_emme():
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
+def test_stages_and_cli_do_not_import_emme():
+    # Only the Emme stages import inro, when they run.
+    code = (
+        "import sys; import network_builder.cli.run; "
+        "from network_builder.pipeline import RUN_STAGES, PERIOD_STAGES; "
+        "import network_builder.steps.outputs; "
+        "assert 'inro' not in sys.modules, 'inro imported'"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 def test_schema_validation_setting_accepts_yaml_off():
     import yaml
 

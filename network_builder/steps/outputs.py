@@ -7,10 +7,9 @@ from pathlib import Path
 from shutil import copy2 as shcopy
 
 import geopandas as gpd
-import inro.emme.database.emmebank as _eb
-import inro.emme.desktop.app as app
 
-from network_builder.core.emme_utilities import EmmeNetwork
+# The Emme modules (inro) are imported inside the functions that use them,
+# so the writers can be imported and run without Emme.
 
 
 # --------------------------------------------------------------------------- #
@@ -18,6 +17,9 @@ from network_builder.core.emme_utilities import EmmeNetwork
 # --------------------------------------------------------------------------- #
 def create_emme_bank(file_system, config):
     """Create an Emme bank and scenario."""
+    import inro.emme.database.emmebank as _eb
+    import inro.emme.desktop.app as app
+
     emmebank_dimensions_dict = json.load(open(file_system.configs_dir/"emme_bank_dimensions.json"))
     bank_path = Path(file_system.emme_dir/"emmebank")
     emmebank = _eb.create(bank_path, emmebank_dimensions_dict)
@@ -158,6 +160,8 @@ def load_emme_period(
     from transit_segments. Works on copies: EmmeNetwork fills NaN in the
     links and re-indexes the segments in place.
     """
+    from network_builder.core.emme_utilities import EmmeNetwork
+
     model_links = model_links.copy()
     model_nodes = model_nodes.copy()
     if transit_segments is not None:

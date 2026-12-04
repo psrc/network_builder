@@ -1,8 +1,8 @@
 """Build pipeline: a BuildContext, Stage classes and the Pipeline runner.
 
 RUN_STAGES and PERIOD_STAGES are the default stage lists, in run order.
-They are created on first access, because the concrete stages import the
-Emme modules; importing the runner or Stage alone does not.
+They are created on first access. No module here imports the Emme
+modules (inro); the Emme stages import them when they run.
 """
 
 from network_builder.pipeline.context import BuildContext, PeriodState

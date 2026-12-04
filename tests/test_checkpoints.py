@@ -408,7 +408,6 @@ def test_network_data_tables_round_trip():
 
 
 def test_validate_inputs_stage_checks_trims_and_checkpoints_network_data(tmp_path):
-    pytest.importorskip("inro.emme")  # stages.py imports the Emme modules
     from network_builder.pipeline.stages import ValidateInputsStage
     from network_builder.schemas import KEYED_SCHEMAS, INPUT_SCHEMAS
 

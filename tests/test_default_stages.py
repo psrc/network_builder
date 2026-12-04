@@ -1,15 +1,14 @@
 """Static checks on the default stage lists (no data, no build).
 
-Importing the concrete stages imports the Emme modules, so these tests are
-skipped where Emme is not installed.
+Importing the concrete stages does not import the Emme modules, so these
+tests run without Emme.
 """
 
 from dataclasses import fields
 
 import pytest
 
-pytest.importorskip("geopandas")  # must load before inro on Windows
-pytest.importorskip("inro")
+pytest.importorskip("geopandas")
 
 from network_builder.pipeline import (  # noqa: E402
     PERIOD_STAGES,
@@ -68,3 +67,31 @@ def test_declared_schemas_are_dataframe_models_or_none():
 def test_default_pipeline_describe_matches_lists():
     described = [d["name"] for d in default_pipeline().describe()]
     assert described == [s.name for s in RUN_STAGES + PERIOD_STAGES]
+
+
+EMME_STAGES = {"05_create_emme_bank", "25_load_emme_period", "26_export_build_files"}
+
+
+def _always_on(stage):
+    """stage with its own condition (when) forced true."""
+    import copy
+
+    stage = copy.copy(stage)
+    if hasattr(stage, "when"):
+        stage.when = lambda ctx, period=None: True
+    return stage
+
+
+def test_create_emme_network_gates_only_the_emme_stages():
+    from types import SimpleNamespace
+
+    # 01/02 depend on update_network_from_projects, not on this flag.
+    stages = [
+        s for s in RUN_STAGES + PERIOD_STAGES
+        if s.name not in ("01_flag_project_edges", "02_filter_in_service_edges")
+    ]
+    everything = {s.name for s in stages}
+    for flag in (True, False):
+        ctx = SimpleNamespace(config=SimpleNamespace(create_emme_network=flag))
+        enabled = {s.name for s in stages if _always_on(s).enabled(ctx, "AM")}
+        assert enabled == (everything if flag else everything - EMME_STAGES)
