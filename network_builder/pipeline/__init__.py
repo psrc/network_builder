@@ -7,10 +7,11 @@ Emme modules; importing the runner or Stage alone does not.
 
 from network_builder.pipeline.context import BuildContext, PeriodState
 from network_builder.pipeline.runner import Pipeline, StageError
-from network_builder.pipeline.stage import Stage
+from network_builder.pipeline.stage import BuildError, Stage
 
 __all__ = [
     "BuildContext",
+    "BuildError",
     "PeriodState",
     "Pipeline",
     "Stage",

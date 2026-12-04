@@ -10,9 +10,10 @@ import geopandas as gpd
 import os
 import json
 import os
-import sys
 import shutil
 from shutil import copy2 as shcopy
+
+from network_builder.pipeline.stage import BuildError
 
 
 
@@ -45,6 +46,16 @@ class EmmeNetwork(object):
         self.config = config
         self.file_system = file_system
         self._logger = logger
+
+    def _create_transit_line(self, network, line, nodes):
+        """Create line in the Emme network; BuildError if Emme refuses it."""
+        try:
+            return network.create_transit_line(line.LineID, line.VehicleType, nodes)
+        except Exception as ex:
+            raise BuildError(
+                f"Failed to create transit line {line.LineID} for the "
+                f"{self.time_period} time period: {ex}"
+            ) from ex
 
     def _create_scenario(self, scenario_name, scenario_id):
         scenario = self.emme_project.bank.create_scenario(scenario_id)
@@ -141,29 +152,13 @@ class EmmeNetwork(object):
                     continue
 
                 elif len(segs) == 1:
-                    try:
-                        emme_line = network.create_transit_line(
-                            line.LineID, line.VehicleType, [segs.INode, segs.JNode]
-                        )
-                    except Exception as ex:
-                        self._logger.warning(
-                            "Failed to create line %s for %s time period: %s"
-                            % (line.LineID, self.time_period, ex)
-                        )
-                        sys.exit()
+                    emme_line = self._create_transit_line(
+                        network, line, [segs.INode, segs.JNode]
+                    )
 
                 else:
                     nodes = segs.INode.tolist() + [segs.JNode.tolist()[-1]]
-                    try:
-                        emme_line = network.create_transit_line(
-                            line.LineID, line.VehicleType, nodes
-                        )
-                    except Exception as ex:
-                        self._logger.warning(
-                            "Failed to create line %s for %s time period: %s"
-                            % (line.LineID, self.time_period, ex)
-                        )
-                        sys.exit()
+                    emme_line = self._create_transit_line(network, line, nodes)
 
                 emme_line.description = line.Description[0:20]
                 emme_line.speed = line.Speed

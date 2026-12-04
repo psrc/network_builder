@@ -8,6 +8,10 @@ be imported without Emme.
 from __future__ import annotations
 
 
+class BuildError(RuntimeError):
+    """A step found a problem that stops the build (exit code 1)."""
+
+
 class Stage:
     """One step of the build.
 

@@ -13,7 +13,7 @@ from network_builder.utils.validate_settings import ValidateTableSettings
 from network_builder.utils.file_system import FileSystem
 from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
-from network_builder.pipeline import BuildContext, default_pipeline
+from network_builder.pipeline import BuildContext, BuildError, default_pipeline
 from network_builder.pipeline.checkpoints import CheckpointError, CheckpointStore, config_hash
 from network_builder.schemas import DataError
 
@@ -270,7 +270,7 @@ def build_network(
             )
     try:
         pipeline.run(ctx, start_at=start_at, stop_after=stop_after, periods=periods)
-    except DataError as exc:
+    except (DataError, BuildError) as exc:
         # Data errors were logged row by row by the schema check.
         ctx.logger.error("Build stopped: %s", exc)
         sys.exit(1)
