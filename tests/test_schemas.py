@@ -123,13 +123,16 @@ def test_lane_counts_stop_the_build_and_are_reported_by_edge_id(caplog):
 def test_edges_schema_matches_config_keep_lists():
     import yaml
 
-    config = yaml.safe_load(open("configs/hotspur_2050_asim_frozen/config.yaml"))
+    from network_builder.cli.run import load_config
+
+    configs = "configs/hotspur_2050_asim_frozen"
+    config = yaml.safe_load(open(f"{configs}/config.yaml"))
     expected = set(
         config["intermediate_keep_columns"] + config["dir_columns"] + config["dir_toll_columns"]
     ) - {"projRteID"}
-    required = [n for n, c in S.Edges.to_schema().columns.items() if c.required]
+    edges = S.edge_schemas_for(load_config(configs)).Edges
+    required = [n for n, c in edges.to_schema().columns.items() if c.required]
     assert set(required) == expected
-    assert not S.Edges.to_schema().columns["Channelization"].required  # optional
 
 
 def test_trim_to_schema_keeps_declared_columns_in_df_order():
@@ -167,13 +170,12 @@ def test_config_columns_scoped_per_table():
     config = SimpleNamespace(
         intermediate_keep_columns=["Processing", "FGTS"],
         emme_node_columns=["P_RStalls", "lr_walk"],
-        dir_columns=["IJLanesGPAM"],
         project_columns=["Change_Type", "InServiceDate"],
         extra_attributes={"LINK": ["upslp"], "NODE": ["hdwfr"], "TRANSIT_LINE": ["TransitType", "rail_x"]},
     )
-    assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "IJLanesGPAM", "upslp"}
-    assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "IJLanesGPAM", "upslp"}
-    assert S.config_columns(config, S.ProjectRoutes) == {"IJLanesGPAM", "Change_Type", "InServiceDate"}
+    assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "upslp"}
+    assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "upslp"}
+    assert S.config_columns(config, S.ProjectRoutes) == {"Change_Type", "InServiceDate"}
     assert S.config_columns(config, S.InputJunctions) == {"P_RStalls", "lr_walk", "hdwfr"}
     assert S.config_columns(config, S.ModelNodes) == {"P_RStalls", "lr_walk", "hdwfr"}
     assert S.config_columns(config, S.TransitLines) == {"TransitType", "rail_x"}
@@ -185,7 +187,12 @@ def test_config_columns_scoped_per_table():
 def test_optional_channelization_validated_when_present_and_kept():
     from pandera.pandas import Field  # noqa: F401
 
-    assert "Channelization" in S.schema_columns(S.ThinnedEdges)  # so trim keeps it
+    from network_builder.schemas.edge_family import read_edge_columns
+
+    pierce = S.make_edge_schemas(extra_columns=read_edge_columns("configs/Pierce_config/edge_columns.yaml"))
+    assert "Channelization" in S.schema_columns(pierce.ThinnedEdges)  # so trim keeps it
+    assert not pierce.ThinnedEdges.to_schema().columns["Channelization"].required
+    assert "Channelization" not in S.schema_columns(S.ThinnedEdges)  # not a shared column
     assert "Channelization" in S.schema_columns(S.FinalLinks)
     links = S.ModelLinks.to_schema().columns["Channelization"]
     assert not links.required and links.nullable  # weave links have none

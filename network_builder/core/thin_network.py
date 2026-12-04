@@ -6,11 +6,11 @@ from networkx.algorithms.components import *
 import copy
 import numpy as np
 
-from network_builder.schemas import ScenarioEdges, directional_pairs, thin_compare_columns
+from network_builder.schemas import directional_pairs, edge_schemas_for, thin_compare_columns
 
 
 class ThinNetwork(object):
-    def __init__(self, network_gdf, junctions_gdf, thin_nodes_list, logger, config, schema=ScenarioEdges):
+    def __init__(self, network_gdf, junctions_gdf, thin_nodes_list, logger, config, schema=None):
         self.network_gdf = network_gdf
         self.junctions_gdf = junctions_gdf
         self.thin_nodes_list = thin_nodes_list
@@ -18,7 +18,9 @@ class ThinNetwork(object):
         self._logger = logger
         # Columns two edges must agree on to be merged, and the IJ/JI ones
         # swapped when comparing an edge against a reversed one: from the
-        # schema's field metadata (thin_compare, directional).
+        # schema's field metadata (thin_compare, directional); by default the
+        # config's ScenarioEdges.
+        schema = schema or edge_schemas_for(config).ScenarioEdges
         self._compare_cols = set(thin_compare_columns(schema))
         self._swap = directional_pairs(schema)
         self.thinned_edges_gdf = self._thin_network()
@@ -94,11 +96,12 @@ class ThinNetwork(object):
         """
 
         self._report_duplicate_edges()
-        cols = (
-            self.config.intermediate_keep_columns
-            + self.config.dir_columns
-            + self.config.dir_toll_columns
-        )
+        # Kept on the merged edges: intermediate_keep_columns and every
+        # directional column (lanes, tolls, ...) the edges have.
+        cols = self.config.intermediate_keep_columns + [
+            c for c in self._swap if c in self.network_gdf.columns
+            and c not in self.config.intermediate_keep_columns
+        ]
 
         # need to remove any links that are one-way,
         # but share the reverse node sequence

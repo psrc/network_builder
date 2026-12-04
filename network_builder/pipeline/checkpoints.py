@@ -45,6 +45,7 @@ CONFIG_FILES = (
     "modes.txt",
     "vehicles.txt",
     "emme_bank_dimensions.json",
+    "edge_columns.yaml",
 )
 
 
@@ -195,7 +196,8 @@ class CheckpointStore:
         if self.manifest.get("config_hash") != self.config_hash:
             message = (
                 "The configs (config.yaml, tables_config.yaml, modes.txt, "
-                "vehicles.txt, emme_bank_dimensions.json) differ from those of "
+                "vehicles.txt, emme_bank_dimensions.json, edge_columns.yaml) differ "
+                "from those of "
                 f"the run that saved the checkpoints in {self.dir}"
             )
             if not force:

@@ -374,7 +374,7 @@ class Pipeline:
         if not tables:
             return
 
-        from network_builder.schemas import validate_table
+        from network_builder.schemas import for_config, validate_table
 
         prefix = stage.name
         if period_state is not None:
@@ -386,6 +386,7 @@ class Pipeline:
             failures_dir = ctx.file_system.log_dir / "schema_failures"
         validated = {}
         for label, schema, df in tables:
+            schema = for_config(schema, ctx.config)  # the config's edge classes
             result = {}
             failures = validate_table(
                 schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir,
@@ -417,9 +418,10 @@ class Pipeline:
 
     def _trim(self, stage, ctx, period_state):
         """Drop the columns the produced tables' schemas do not declare."""
-        from network_builder.schemas import KEYED_SCHEMAS, config_columns, trim_to_schema
+        from network_builder.schemas import KEYED_SCHEMAS, config_columns, for_config, trim_to_schema
 
         def trim(schema, df):
+            schema = for_config(schema, ctx.config)  # the config's edge classes
             return trim_to_schema(schema, df, config_columns(ctx.config, schema))
 
         for name, schema in stage.produces.items():

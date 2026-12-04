@@ -12,20 +12,20 @@ column that is used but not declared fails loudly downstream.
 """
 
 from network_builder.schemas.am_tables import Headways, ParkRideNodes, TazIndex, TransitStops
-from network_builder.schemas.edges import (
-    Edges,
-    HOVEdges,
-    HOVFlaggedEdges,
-    ScenarioEdges,
-    ThinnedEdges,
-    WeaveEdges,
+from network_builder.schemas.edge_family import (
+    DEFAULT as _DEFAULT_EDGES,
+    DEFAULT_TIME_PERIODS,
+    EdgeSchemas,
+    edge_schemas_for,
+    for_config,
+    make_edge_schemas,
 )
+from network_builder.schemas.edges import EdgeColumns, WeaveEdges
 from network_builder.schemas.inputs import (
     InputJunctions,
-    ProjectRoutes,
+    ProjectRouteColumns,
     TransitLines,
     TransitPoints,
-    TransRefEdges,
     TurnMovements,
 )
 from network_builder.schemas.junctions import HOVJunctions, Junctions, ThinnedJunctions
@@ -46,6 +46,17 @@ from network_builder.schemas.validate import (
     trim_to_schema,
     validate_table,
 )
+
+# The edge classes for the default periods (AM, MD, PM, EV, NI) and no
+# region columns. Stages declare these; the pipeline validates with the
+# config's own classes (for_config).
+Edges = _DEFAULT_EDGES.Edges
+ScenarioEdges = _DEFAULT_EDGES.ScenarioEdges
+ThinnedEdges = _DEFAULT_EDGES.ThinnedEdges
+HOVFlaggedEdges = _DEFAULT_EDGES.HOVFlaggedEdges
+HOVEdges = _DEFAULT_EDGES.HOVEdges
+TransRefEdges = _DEFAULT_EDGES.TransRefEdges
+ProjectRoutes = _DEFAULT_EDGES.ProjectRoutes
 
 # NetworkData attribute -> schema, validated by stage 00_validate_inputs.
 INPUT_SCHEMAS = {
@@ -85,4 +96,6 @@ __all__ = [
     "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "thin_compare_columns", "directional_pairs",
     "validate_table", "DataError",
     "trim_to_schema", "config_columns",
+    "EdgeColumns", "ProjectRouteColumns", "EdgeSchemas", "DEFAULT_TIME_PERIODS",
+    "make_edge_schemas", "edge_schemas_for", "for_config",
 ]

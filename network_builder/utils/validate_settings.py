@@ -42,6 +42,12 @@ class ValidateSettings(BaseModel):
         # YAML reads a bare `off` as the boolean False.
         return "off" if value is False else value
 
+    # The region's extra edge columns (bike types or facilities,
+    # Channelization, ...): a YAML file, relative to the configs folder.
+    # Default: edge_columns.yaml in the configs folder, if there is one.
+    # See network_builder/schemas/edge_family.py.
+    edge_columns_file: Optional[str] = None
+
     # Debugging: hash each stage's required tables before and after it runs
     # and warn when a stage changed one (slow; also --debug-mutation-check).
     debug_mutation_check: bool = False

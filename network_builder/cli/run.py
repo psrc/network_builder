@@ -103,9 +103,12 @@ def checkpoint_status(pipeline, store, periods):
 
 def load_config(configs_dir):
     config = yaml.safe_load(open(Path(f"{configs_dir}/config.yaml")))
-    # A relative parquet_dir is relative to the configs folder.
-    if config.get("parquet_dir") and not Path(config["parquet_dir"]).is_absolute():
-        config["parquet_dir"] = str((Path(configs_dir) / config["parquet_dir"]).resolve())
+    # Relative paths are relative to the configs folder.
+    for setting in ("parquet_dir", "edge_columns_file"):
+        if config.get(setting) and not Path(config[setting]).is_absolute():
+            config[setting] = str((Path(configs_dir) / config[setting]).resolve())
+    if not config.get("edge_columns_file") and (Path(configs_dir) / "edge_columns.yaml").exists():
+        config["edge_columns_file"] = str((Path(configs_dir) / "edge_columns.yaml").resolve())
     return ValidateSettings(**config)
 
 

@@ -6,6 +6,8 @@ import numpy as np
 import sys
 import os
 
+from network_builder.schemas import columns_with, directional_pairs, edge_schemas_for
+
 
 class FlagNetworkFromProjects(object):
     """
@@ -372,8 +374,14 @@ class FlagNetworkFromProjects(object):
         ij_proj_edges = project_edges[project_edges.dir == "IJ"].copy()
         ji_proj_edges = project_edges[project_edges.dir == "JI"].copy()
 
-        switch_columns = [x[1] + x[0] + x[2:] for x in self.config.dir_columns]
-        rename_dict = dict(zip(self.config.dir_columns, switch_columns))
+        # The directional attributes a project sets (ProjectRoutes schema of
+        # the config: every directional, non-toll edge column it has).
+        project_routes_schema = edge_schemas_for(self.config).ProjectRoutes
+        dir_columns = [
+            c for c in columns_with(project_routes_schema, "directional")
+            if c in project_edges.columns
+        ]
+        rename_dict = {c: other for c, other in directional_pairs(project_routes_schema).items() if c in dir_columns}
 
         # Switch IJ & JI attributes for edges that are
         # digitized in the opposite direction of the project
@@ -387,7 +395,7 @@ class FlagNetworkFromProjects(object):
         merged_projects.set_index("PSRCEdgeID", inplace=True)
 
         merged_projects = merged_projects[
-            self.config.project_columns + self.config.dir_columns
+            self.config.project_columns + dir_columns
         ]
         scenario_edges.set_index("PSRCEdgeID", inplace=True)
 
@@ -410,7 +418,7 @@ class FlagNetworkFromProjects(object):
                 row_dict = {"PSRCEdgeID": edge_id}
                 edges = multiple_projects[multiple_projects["PSRCEdgeID"] == edge_id]
                 for col in (
-                    self.config.dir_columns + self.config.project_update_columns
+                    dir_columns + self.config.project_update_columns
                 ):
                     # If all values are -1
                     if max(edges[col].values) == -1:

@@ -48,16 +48,13 @@ def directional_pairs(model):
     return pairs
 
 
-# Config settings that name columns the build keeps or reads. A region
-# config can list extra columns here (e.g. Channelization, Processing_x);
-# trimming keeps them even when no schema declares them.
+# Config settings that name columns the build keeps or reads; trimming
+# keeps them even when no schema declares them. (Edge columns a region has
+# and others do not belong in its edge_columns.yaml.)
 CONFIG_COLUMN_LISTS = (
     "intermediate_keep_columns",
     "additional_keep_columns",
-    "dir_columns",
-    "dir_toll_columns",
     "toll_columns",
-    "non_dir_columns",
     "project_columns",
     "project_update_columns",
     "emme_link_columns",
@@ -90,8 +87,9 @@ def config_columns(config, model=None):
       - junctions and nodes: emme_node_columns + extra_attributes["NODE"]
       - transit lines: extra_attributes["TRANSIT_LINE"]
       - turns and transit points: none
-      - project routes: dir_columns + project_columns + project_update_columns
-        (what core/projects.py reads from them)
+      - project routes: project_columns + project_update_columns (what
+        core/projects.py reads from them; the directional attributes are
+        declared by the config's ProjectRoutes schema)
       - every other table (edges, links, ...): the edge lists (not the
         project lists, which name project-route columns) +
         extra_attributes["LINK"]
@@ -100,7 +98,7 @@ def config_columns(config, model=None):
     if model is None:
         return _config_lists(config, CONFIG_COLUMN_LISTS)
     from network_builder.schemas.inputs import (
-        ProjectRoutes,
+        ProjectRouteColumns,
         TransitLines,
         TransitPoints,
         TurnMovements,
@@ -114,8 +112,8 @@ def config_columns(config, model=None):
         return _extra_attributes(config, "TRANSIT_LINE")
     if issubclass(model, (Junctions, ModelNodes)):
         return _config_lists(config, ["emme_node_columns"]) | _extra_attributes(config, "NODE")
-    if issubclass(model, ProjectRoutes):
-        return _config_lists(config, ["dir_columns", "project_columns", "project_update_columns"])
+    if issubclass(model, ProjectRouteColumns):
+        return _config_lists(config, ["project_columns", "project_update_columns"])
     not_edge = ("emme_node_columns", "extra_attributes", "project_columns", "project_update_columns")
     edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in not_edge]
     return _config_lists(config, edge_lists) | _extra_attributes(config, "LINK")
