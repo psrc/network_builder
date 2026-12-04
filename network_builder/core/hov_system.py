@@ -92,12 +92,9 @@ class BuildHOVSystem(object):
             zip(hov_junctions["PSRCjunctID"], hov_junctions["ScenarioNodeID"])
         )
 
-        # First set new to old
-        self.hov_edges["NewINode"] = self.hov_edges["INode"]
-        self.hov_edges["NewJNode"] = self.hov_edges["JNode"]
-        # now recode
-        self.hov_edges["NewINode"].replace(recode_dict, inplace=True)
-        self.hov_edges["NewJNode"].replace(recode_dict, inplace=True)
+        # New node ids: the old ones, recoded to the HOV junctions' ids
+        self.hov_edges["NewINode"] = self.hov_edges["INode"].replace(recode_dict)
+        self.hov_edges["NewJNode"] = self.hov_edges["JNode"].replace(recode_dict)
 
     def _get_weave_edges(self):
         """

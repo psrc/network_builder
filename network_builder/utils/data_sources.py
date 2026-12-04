@@ -210,7 +210,7 @@ class NetworkData:
         fill_colls = [col for col in gdf.columns if "geom" not in col]
         for col in fill_colls:
             if pd.api.types.is_numeric_dtype(gdf[col]):
-                gdf[col].fillna(0, inplace=True)
+                gdf[col] = gdf[col].fillna(0)
         return gdf
 
     def get_projects(self):

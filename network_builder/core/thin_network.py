@@ -300,10 +300,8 @@ class ThinNetwork(object):
             thinned_junctions.PSRCjunctID.values,
         ).to_dict()
         # Recode_edges
-        self.thinned_edges_gdf["NewINode"] = self.thinned_edges_gdf["INode"]
-        self.thinned_edges_gdf["NewJNode"] = self.thinned_edges_gdf["JNode"]
-        self.thinned_edges_gdf["NewINode"].replace(recode_dict, inplace=True)
-        self.thinned_edges_gdf["NewJNode"].replace(recode_dict, inplace=True)
+        self.thinned_edges_gdf["NewINode"] = self.thinned_edges_gdf["INode"].replace(recode_dict)
+        self.thinned_edges_gdf["NewJNode"] = self.thinned_edges_gdf["JNode"].replace(recode_dict)
 
         return thinned_junctions
 
