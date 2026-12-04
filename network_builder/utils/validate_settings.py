@@ -57,6 +57,21 @@ class ValidateSettings(BaseModel):
     save_checkpoints: bool = True
     checkpoint_dir: Optional[str] = None  # default: <output_dir>/checkpoints
 
+    @model_validator(mode="before")
+    @classmethod
+    def _no_column_lists(cls, values):
+        # Replaced by the edge schemas: a config that still sets them would
+        # expect them to have an effect.
+        stale = [k for k in ("dir_columns", "dir_toll_columns", "non_dir_columns") if k in values]
+        if stale:
+            raise ValueError(
+                f"{', '.join(stale)} are no longer used: the per-period lane and toll "
+                "columns are built from time_periods, the region's other edge columns "
+                "come from edge_columns.yaml (see network_builder/schemas/edge_family.py). "
+                "Remove them from config.yaml."
+            )
+        return values
+
     @model_validator(mode="after")
     def _default_checkpoint_dir(self):
         if not self.checkpoint_dir:
@@ -90,10 +105,7 @@ class ValidateSettings(BaseModel):
     transit_headway_mapper: dict
     reversibles: dict
     extra_attributes: dict
-    dir_columns: list
     toll_columns: list
-    dir_toll_columns: list
-    non_dir_columns: list
     project_columns: list
     project_update_columns: list
     intermediate_keep_columns: list

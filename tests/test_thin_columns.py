@@ -1,8 +1,5 @@
-"""Each config's edge schema gives the columns its config lists gave.
-
-The build used to read these from the config lists non_dir_columns,
-dir_columns and dir_toll_columns; it now reads them from the config's
-edge schemas (time periods + the region's edge_columns.yaml, see
+"""The columns thinning, link reversal, projects and tolls use come from each
+config's edge schemas (time periods + the region's edge_columns.yaml, see
 schemas/edge_family.py):
 
   thinning     compares the thin_compare columns, swaps the directional
@@ -12,11 +9,14 @@ schemas/edge_family.py):
   projects     set the directional columns of ProjectRoutes
   tolls        the toll columns of Edges
 
-For every config in configs/ (while they still have the lists), each of
-these equals what the lists gave.
+These replaced the config lists non_dir_columns, dir_columns and
+dir_toll_columns; when they were removed, every config's schemas gave
+exactly what its lists gave (commit 87dd94d). The counts below pin that
+for the regression config.
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -37,53 +37,60 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIRS = sorted(p.parent for p in ROOT.glob("configs/*/config.yaml")) + [
     ROOT / "tests" / "fixtures" / "small_network" / "configs"
 ]
-WITH_LISTS = [d for d in CONFIG_DIRS if "dir_columns" in yaml.safe_load((d / "config.yaml").read_text())]
+# The region columns of each config (edge_columns.yaml).
+REGION_COLUMNS = {
+    "hotspur_2050_asim": {"IJBikeType", "JIBikeType"},
+    "hotspur_2050_asim_frozen": {"IJBikeType", "JIBikeType"},
+    "psrc_config_plexus": {"IJBikeType", "JIBikeType"},
+    "configs": {"IJBikeType", "JIBikeType"},  # the small network
+    "psrc_config": {"IJBikeType", "JIBikeType", "Processing_x"},
+    "psrc_config_asim": {"IJBikeType", "JIBikeType", "Processing_x"},
+    "psrc_config_file_gdb": {"IJBikeType", "JIBikeType", "Processing_x"},
+    "Pierce_config": {"IJBikeFacility", "JIBikeFacility", "Channelization", "Processing_x"},
+}
 
 
 def setup(configs_dir):
-    """The config's lists and its edge schemas (from its time_periods and
-    edge_columns.yaml; some older configs do not load as a whole)."""
-    from types import SimpleNamespace
-
-    lists = yaml.safe_load((configs_dir / "config.yaml").read_text())
+    """The config's settings and its edge schemas (from its time_periods
+    and edge_columns.yaml; some older configs do not load as a whole)."""
+    settings = yaml.safe_load((configs_dir / "config.yaml").read_text())
     edge_columns = configs_dir / "edge_columns.yaml"
     config = SimpleNamespace(
-        time_periods=lists["time_periods"],
+        time_periods=settings["time_periods"],
         edge_columns_file=str(edge_columns) if edge_columns.exists() else None,
     )
-    return lists, edge_schemas_for(config)
+    return settings, edge_schemas_for(config)
 
 
-@pytest.mark.parametrize("configs_dir", WITH_LISTS, ids=lambda p: p.name)
-def test_directional_columns_are_the_listed_ones(configs_dir):
-    lists, schemas = setup(configs_dir)
-    assert set(directional_pairs(schemas.ScenarioEdges)) == set(lists["dir_columns"] + lists["dir_toll_columns"])
-    assert set(directional_pairs(schemas.HOVFlaggedEdges)) == set(lists["dir_columns"] + lists["dir_toll_columns"])
-    assert set(columns_with(schemas.Edges, "toll")) == set(lists["dir_toll_columns"])
-    assert set(directional_pairs(schemas.ProjectRoutes)) == set(lists["dir_columns"])
+@pytest.mark.parametrize("configs_dir", CONFIG_DIRS, ids=lambda p: p.name)
+def test_each_config_has_its_region_columns(configs_dir):
+    settings, schemas = setup(configs_dir)
+    region = set(schemas.Edges.to_schema().columns) - set(edge_schemas_for(None).Edges.to_schema().columns)
+    assert region == REGION_COLUMNS[configs_dir.name]
+    assert "dir_columns" not in settings and "non_dir_columns" not in settings
 
 
-@pytest.mark.parametrize("configs_dir", WITH_LISTS, ids=lambda p: p.name)
-def test_thinning_compares_the_listed_columns(configs_dir):
-    lists, schemas = setup(configs_dir)
-    directional = set(lists["dir_columns"] + lists["dir_toll_columns"])
-    carried = set(lists["intermediate_keep_columns"]) | directional
-    # carried through the merge: intermediate_keep_columns + directional columns
-    assert set(lists["intermediate_keep_columns"]) | set(directional_pairs(schemas.ScenarioEdges)) == carried
-    # compared: among the carried columns, the ones the lists compared
-    compared = set(lists["non_dir_columns"]) | directional
-    assert set(thin_compare_columns(schemas.ScenarioEdges)) & carried == compared & carried
+@pytest.mark.parametrize("configs_dir", CONFIG_DIRS, ids=lambda p: p.name)
+def test_kept_edge_columns_are_declared(configs_dir):
+    """intermediate_keep_columns are carried through thinning: each must be
+    an edge column of the config (projRteID is added by ScenarioEdges)."""
+    settings, schemas = setup(configs_dir)
+    assert set(settings["intermediate_keep_columns"]) <= set(schemas.ScenarioEdges.to_schema().columns)
 
 
-@pytest.mark.parametrize("configs_dir", WITH_LISTS, ids=lambda p: p.name)
-def test_listed_columns_are_declared(configs_dir):
-    """The lists' columns no longer keep columns by name: the schemas must
-    declare every one (edges, or project routes for dir_columns)."""
-    lists, schemas = setup(configs_dir)
-    edge_columns = set(schemas.ScenarioEdges.to_schema().columns)
-    for setting in ("dir_columns", "dir_toll_columns", "non_dir_columns"):
-        assert set(lists[setting]) <= edge_columns, setting
-    assert set(lists["dir_columns"]) <= set(schemas.ProjectRoutes.to_schema().columns)
+def test_regression_config_columns():
+    settings, schemas = setup(ROOT / "configs" / "hotspur_2050_asim_frozen")
+    directional = set(directional_pairs(schemas.ScenarioEdges))
+    carried = set(settings["intermediate_keep_columns"]) | directional
+    assert len(directional) == 92  # 32 lane, speed, ... columns + 60 tolls
+    assert len(columns_with(schemas.Edges, "toll")) == 60
+    assert len(directional_pairs(schemas.ProjectRoutes)) == 32
+    assert set(directional_pairs(schemas.HOVFlaggedEdges)) == directional
+    compared = set(thin_compare_columns(schemas.ScenarioEdges)) & carried
+    assert compared - directional == {
+        "FacilityType", "NewFacilityType", "LinkType", "projRteID", "Modes",
+        "Oneway", "CountID", "CountyID", "Processing",
+    }
 
 
 def test_directional_columns_come_in_pairs():

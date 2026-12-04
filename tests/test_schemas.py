@@ -127,10 +127,9 @@ def test_edges_schema_matches_config_keep_lists():
 
     configs = "configs/hotspur_2050_asim_frozen"
     config = yaml.safe_load(open(f"{configs}/config.yaml"))
-    expected = set(
-        config["intermediate_keep_columns"] + config["dir_columns"] + config["dir_toll_columns"]
-    ) - {"projRteID"}
     edges = S.edge_schemas_for(load_config(configs)).Edges
+    # the kept columns + every directional column (lanes, tolls, ...)
+    expected = (set(config["intermediate_keep_columns"]) - {"projRteID"}) | set(S.directional_pairs(edges))
     required = [n for n, c in edges.to_schema().columns.items() if c.required]
     assert set(required) == expected
 

@@ -125,27 +125,7 @@ extra_attributes:
   'NODE' : ['lr_walk', 'hdwfr', 'wait', 'invt']
   'TRANSIT_LINE' : ['TransitType']
 
-# Directional attributes used for project updates & network thinning.
-dir_columns: ['IJLanesGPAM', 'IJLanesGPMD', 'IJLanesGPPM', 'IJLanesGPEV', 'IJLanesGPNI', 'JILanesGPAM', 
-'JILanesGPMD', 'JILanesGPPM', 'JILanesGPEV', 'JILanesGPNI', 'IJLanesHOVAM', 'IJLanesHOVMD', 'IJLanesHOVPM', 'IJLanesHOVEV', 'IJLanesHOVNI', 'JILanesHOVAM', 
-'JILanesHOVMD', 'JILanesHOVPM', 'JILanesHOVEV', 'JILanesHOVNI', 'IJSpeedLimit', 'JISpeedLimit', 
-'IJVDFunc', 'JIVDFunc', 'IJLaneCapGP', 'IJLaneCapHOV', 'JILaneCapGP', 'JILaneCapHOV', 'IJLanesTR', 'JILanesTR', 'IJBikeType','JIBikeType']
-
 toll_columns: ['PSRCEdgeID']  
-
-dir_toll_columns : ['IJtollSOVAM', 
-'IJtollSOVMD', 'IJtollSOVPM', 'IJtollSOVEV', 'IJtollSOVNI', 'JItollSOVAM', 'JItollSOVMD', 'JItollSOVPM', 
-'JItollSOVEV', 'JItollSOVNI', 'IJtollHOV2AM', 'IJtollHOV2MD', 'IJtollHOV2PM', 'IJtollHOV2EV', 'IJtollHOV2NI', 
-'JItollHOV2AM', 'JItollHOV2MD', 'JItollHOV2PM','JItollHOV2EV', 'JItollHOV2NI', 'IJtollHOV3AM', 'IJtollHOV3MD',
-'IJtollHOV3PM', 'IJtollHOV3EV', 'IJtollHOV3NI', 'JItollHOV3AM','JItollHOV3MD', 'JItollHOV3PM', 'JItollHOV3EV', 
-'JItollHOV3NI', 'IJtollTrkLtAM', 'IJtollTrkLtMD', 'IJtollTrkLtPM', 'IJtollTrkLtEV', 'IJtollTrkLtNI', 'JItollTrkLtAM', 
-'JItollTrkLtMD', 'JItollTrkLtPM','JItollTrkLtEV', 'JItollTrkLtNI', 'IJtollTrkMedAM','IJtollTrkMedMD', 'IJtollTrkMedPM', 
-'IJtollTrkMedEV','IJtollTrkMedNI', 'JItollTrkMedAM', 'JItollTrkMedMD','JItollTrkMedPM', 'JItollTrkMedEV', 'JItollTrkMedNI', 
-'IJtollTrkHvyAM', 'IJtollTrkHvyMD', 'IJtollTrkHvyPM','IJtollTrkHvyEV', 'IJtollTrkHvyNI', 'JItollTrkHvyAM', 'JItollTrkHvyMD', 
-'JItollTrkHvyPM', 'JItollTrkHvyEV','JItollTrkHvyNI']
-
-# Non-Directional attributes used for networkt thnning.
-non_dir_columns : ['FacilityType', 'NewFacilityType', 'LinkType', 'projRteID', 'Modes', 'Oneway', 'CountID', 'CountyID', 'Processing_x']
 
 # Attributes in addition to the dir_attributes that can get updated by projects
 project_columns : ['projRteID', 'Change_Type', 'Modes', 'FacilityType', 'Oneway', 'InServiceDate']
