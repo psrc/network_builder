@@ -162,9 +162,9 @@ class Pipeline:
                 tables.append(
                     (name, value, schema.__name__ if schema else None, results.get(name))
                 )
-            elif isinstance(value, dict):
+            elif stage.tables_of(name, value) is not None:
                 keyed = KEYED_SCHEMAS.get(name, {})
-                for key, df in value.items():
+                for key, df in stage.tables_of(name, value).items():
                     if not isinstance(df, pd.DataFrame):
                         continue
                     key_schema = keyed.get(key)
@@ -211,8 +211,10 @@ class Pipeline:
 
         # Inputs are validated only for the first stage that runs: later
         # stages' inputs were validated as the earlier stages' outputs.
+        # (Inputs the stage also produces are validated as its outputs.)
         if not getattr(self, "_first_stage_ran", True):
-            self._validate(stage, stage.requires, ctx, period_state)
+            inputs = {k: v for k, v in stage.requires.items() if k not in stage.produces}
+            self._validate(stage, inputs, ctx, period_state)
         self._first_stage_ran = True
 
         if logger is not None:
@@ -263,10 +265,15 @@ class Pipeline:
                         f"Cannot resume at {self._start_at}: the checkpoint of stage "
                         f"{label} has no table '{name}' (in {store.dir})"
                     )
-                value = {
-                    t[len(name) + 2:]: store.load_table(stage.name, period, entry, t)
-                    for t in keys
-                }
+                value = stage.with_tables(
+                    ctx,
+                    name,
+                    None,
+                    {
+                        t[len(name) + 2:]: store.load_table(stage.name, period, entry, t)
+                        for t in keys
+                    },
+                )
             self._set(name, value, ctx, period_state)
         self._log(ctx, "Stage %s loaded from checkpoint (completed %s)", label, entry["completed_at"])
         # Loaded tables are this run's inputs: check them like a first
@@ -292,14 +299,15 @@ class Pipeline:
         tables = []
         for name, schema in declared.items():
             value = self._get(stage, name, ctx, period_state)
+            view = stage.tables_of(name, value) if schema is None else None
             if schema is not None:
                 tables.append((name, schema, value))
-            elif isinstance(value, dict):
+            elif view is not None:
                 from network_builder.schemas import KEYED_SCHEMAS
 
                 for key, key_schema in KEYED_SCHEMAS.get(name, {}).items():
-                    if value.get(key) is not None:
-                        tables.append((f"{name}.{key}", key_schema, value[key]))
+                    if view.get(key) is not None:
+                        tables.append((f"{name}.{key}", key_schema, view[key]))
         if mode == "off":
             self._validation = {label: "off" for label, _, _ in tables}
             return
@@ -333,15 +341,14 @@ class Pipeline:
             value = self._get(stage, name, ctx, period_state)
             if schema is not None:
                 self._set(name, trim(schema, value), ctx, period_state)
-            elif isinstance(value, dict) and name in KEYED_SCHEMAS:
+            elif name in KEYED_SCHEMAS and stage.tables_of(name, value) is not None:
                 keyed = KEYED_SCHEMAS[name]
                 trimmed = {
                     key: trim(keyed[key], df)
+                    for key, df in stage.tables_of(name, value).items()
                     if key in keyed and df is not None
-                    else df
-                    for key, df in value.items()
                 }
-                self._set(name, trimmed, ctx, period_state)
+                self._set(name, stage.with_tables(ctx, name, value, trimmed), ctx, period_state)
 
     @staticmethod
     def _set(name, value, ctx, period_state):

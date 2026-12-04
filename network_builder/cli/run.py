@@ -128,10 +128,12 @@ def run(args):
     sys.exit()
 
 
-def build_context(configs_dir, config=None, wipe_mode="full"):
+def build_context(configs_dir, config=None, wipe_mode="full", read_inputs=True):
     """Load the config and inputs, and return a BuildContext ready to run.
 
     wipe_mode "resume" keeps the checkpoint dir (see FileSystem).
+    read_inputs False leaves network_data None: a resumed build loads the
+    input tables from the checkpoint of 00_validate_inputs.
     """
     if config is None:
         config = load_config(configs_dir)
@@ -145,12 +147,14 @@ def build_context(configs_dir, config=None, wipe_mode="full"):
     logger.info(f"Configs Dir set to {configs_dir}")
     file_system.set_logger(logger)
 
-    network_data = NetworkData(config, tables_config)
-    logger.info("Finished data import")
-    # Scenario node id of each transit stop; used when tracing transit routes.
-    network_data.gdf_TransitPoints["NewNodeID"] = (
-        network_data.gdf_TransitPoints.PSRCJunctID + config.node_offset
-    )
+    network_data = None
+    if read_inputs:
+        network_data = NetworkData(config, tables_config)
+        logger.info("Finished data import")
+        # Scenario node id of each transit stop; used when tracing transit routes.
+        network_data.gdf_TransitPoints["NewNodeID"] = (
+            network_data.gdf_TransitPoints.PSRCJunctID + config.node_offset
+        )
 
     if config.output_crs:
         crs = config.output_crs
@@ -185,12 +189,23 @@ def preflight_resume(pipeline, store, config, start_at, force):
             enabled = stage.enabled(probe)
         except AttributeError:  # needs more than the config
             continue
-        if enabled and store.valid_entry(stage.name) is None:
+        if not enabled:
+            continue
+        entry = store.valid_entry(stage.name)
+        if entry is None:
             raise CheckpointError(
                 f"Cannot resume at {start_at}: no valid checkpoint for stage "
                 f"{stage.name} in {store.dir}. Resume from an earlier stage, or "
                 "run the full build."
             )
+        for name in stage.produces:
+            saved = entry["tables"]
+            if name not in saved and not any(t.startswith(f"{name}__") for t in saved):
+                raise CheckpointError(
+                    f"Cannot resume at {start_at}: the checkpoint of stage "
+                    f"{stage.name} has no table '{name}' (saved by an older "
+                    "version?). Run the full build."
+                )
 
 
 def build_network(configs_dir, start_at=None, stop_after=None, periods=None, force=False):
@@ -223,7 +238,18 @@ def build_network(configs_dir, start_at=None, stop_after=None, periods=None, for
         print(f"Cannot run: {exc}")
         sys.exit(2)
 
-    ctx = build_context(configs_dir, config, wipe_mode="resume" if start_at else "full")
+    # A resume past 00_validate_inputs loads the input tables from its
+    # checkpoint instead of reading the data sources.
+    read_inputs = True
+    if start_at:
+        run_skip, _ = pipeline.skipped_stages(start_at)
+        read_inputs = not any("network_data" in st.produces for st in run_skip)
+    ctx = build_context(
+        configs_dir,
+        config,
+        wipe_mode="resume" if start_at else "full",
+        read_inputs=read_inputs,
+    )
     if start_at:
         ctx.logger.info("Resuming at stage %s from checkpoints in %s", start_at, store.dir)
         if store.manifest.get("config_hash") != store.config_hash:

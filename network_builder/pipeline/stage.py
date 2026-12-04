@@ -38,6 +38,19 @@ class Stage:
         """Whether the stage runs for this build (and period)."""
         return True
 
+    def tables_of(self, name, value):
+        """{key: table} view of a produced value that holds several tables
+        (validated per key with schemas.KEYED_SCHEMAS, trimmed, and saved
+        one file per key), or None. Default: the value itself if a dict."""
+        return value if isinstance(value, dict) else None
+
+    def with_tables(self, ctx, name, value, tables):
+        """value with the tables in tables ({key: table}) put in; value is
+        None when the tables were loaded from a checkpoint."""
+        merged = dict(value or {})
+        merged.update(tables)
+        return merged
+
     def run(self, ctx, period_state=None) -> None:
         """Read inputs from ctx/period_state, call the step, assign results."""
         raise NotImplementedError

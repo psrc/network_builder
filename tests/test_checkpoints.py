@@ -349,3 +349,69 @@ def test_file_system_resume_keeps_only_checkpoints(tmp_path):
 
     fs = FileSystem(config, tmp_path)  # full: checkpoints go too
     assert not fs.checkpoint_dir.exists()
+
+
+# --------------------------------------------------------------------------- #
+class Holder:
+    """Stands in for NetworkData: an object holding tables as attributes."""
+
+    def __init__(self, **tables):
+        self.__dict__.update(tables)
+
+
+class HolderStage(Fake):
+    def tables_of(self, name, value):
+        return dict(vars(value))
+
+    def with_tables(self, ctx, name, value, tables):
+        if value is None:
+            return Holder(**tables)
+        for key, table in tables.items():
+            setattr(value, key, table)
+        return value
+
+
+def test_object_holding_tables_saved_per_table_and_rebuilt_on_load(tmp_path):
+    calls = []
+    inputs = Holder(gdf_edges=geo_table("in"), df_tolls=table("t"))
+
+    def run(**kwargs):
+        stages_ = [
+            HolderStage("00_inputs", produces=["network_data"], requires=["network_data"],
+                        calls=calls, make=lambda n, p: ctx.network_data),
+            Fake("01_edges", produces={"edges": Ids}, requires=["network_data"], calls=calls),
+        ]
+        store = CheckpointStore(tmp_path / "ckpt", "h1")
+        return Pipeline(stages_, [], checkpoints=store).run(ctx, **kwargs)
+
+    ctx = make_ctx(tmp_path)
+    ctx.network_data = inputs
+    run()
+    entry = CheckpointStore(tmp_path / "ckpt", "h1").entry("00_inputs")
+    assert set(entry["tables"]) == {"network_data__gdf_edges", "network_data__df_tolls"}
+
+    calls.clear()
+    ctx = make_ctx(tmp_path)  # network_data not read: comes from the checkpoint
+    run(start_at="01_edges")
+    assert calls == [("01_edges", None)]
+    assert isinstance(ctx.network_data, Holder)
+    assert ctx.network_data.gdf_edges.crs.to_epsg() == 2285
+    pd.testing.assert_frame_equal(ctx.network_data.df_tolls, inputs.df_tolls)
+
+
+def test_network_data_tables_round_trip():
+    from network_builder.utils.data_sources import NetworkData
+
+    data = NetworkData.from_tables("cfg", "tables_cfg", {"df_tolls": table("t"), "gdf_zones": geo_table("z")})
+    assert data.config == "cfg" and data.gdf_ProjectRoutes is None
+    assert set(data.tables()) == {"df_tolls", "gdf_zones"}
+
+
+def test_validate_inputs_stage_checks_trims_and_checkpoints_network_data(tmp_path):
+    pytest.importorskip("inro.emme")  # stages.py imports the Emme modules
+    from network_builder.pipeline.stages import ValidateInputsStage
+    from network_builder.schemas import KEYED_SCHEMAS, INPUT_SCHEMAS
+
+    stage = ValidateInputsStage()
+    assert stage.produces == {"network_data": None} and not stage.always_run
+    assert KEYED_SCHEMAS["network_data"] is INPUT_SCHEMAS

@@ -100,6 +100,41 @@ def open_from_file_gdb(config, layer_name, is_table=False):
 
 
 class NetworkData:
+    """The build's input tables, read from SQL Server or a file GDB."""
+
+    # The table attributes (some are None without projects).
+    TABLES = (
+        "gdf_zones",
+        "df_tolls",
+        "gdf_TransitLines",
+        "gdf_TransitPoints",
+        "gdf_TurnMovements",
+        "gdf_Junctions",
+        "gdf_TransRefEdges",
+        "df_transit_frequencies",
+        "gdf_ProjectRoutes",
+        "df_evtPointProjectOutcomes",
+    )
+
+    def tables(self):
+        """{attribute: table} for the tables that are set."""
+        return {
+            name: getattr(self, name)
+            for name in self.TABLES
+            if getattr(self, name, None) is not None
+        }
+
+    @classmethod
+    def from_tables(cls, config, tables_config, tables):
+        """A NetworkData holding tables (e.g. loaded from a checkpoint),
+        without reading the data sources. Missing tables are None."""
+        data = cls.__new__(cls)
+        data.config = config
+        data.tables_config = tables_config
+        for name in cls.TABLES:
+            setattr(data, name, tables.get(name))
+        return data
+
     def __init__(self, config, tables_config):
         self.config = config
         self.tables_config = tables_config

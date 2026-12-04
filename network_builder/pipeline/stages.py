@@ -11,9 +11,8 @@ from __future__ import annotations
 
 from network_builder.core.emme_utilities import EmmeProject
 from network_builder.pipeline.stage import Stage
+from network_builder.utils.data_sources import NetworkData
 from network_builder.schemas import (
-    INPUT_SCHEMAS,
-    config_columns,
     FinalLinks,
     Headways,
     HOVFlaggedEdges,
@@ -28,8 +27,6 @@ from network_builder.schemas import (
     TransitSegments,
     TransitStops,
     WeightedLinks,
-    trim_to_schema,
-    validate_table,
 )
 from network_builder.steps.once_from_am import (
     build_headways,
@@ -93,27 +90,33 @@ def period_has_routes(ctx, period) -> bool:
 # Run-scope stages
 # --------------------------------------------------------------------------- #
 class ValidateInputsStage(Stage):
-    """Validate the NetworkData input tables, then trim them to their schemas.
+    """Check the NetworkData input tables, trim them, and checkpoint them.
 
-    Validation warns or raises (schema_validation); the trim always runs and
-    drops the input columns no stage uses.
+    The runner does the work, as for any stage's outputs: it validates the
+    tables against INPUT_SCHEMAS (schemas.KEYED_SCHEMAS["network_data"],
+    following schema_validation; negative lane counts stop the build),
+    trims them to their schemas, and saves every input table to the
+    checkpoint. A resumed build loads them from there instead of reading
+    the data sources again, so it uses the inputs the checkpoints were
+    built from.
     """
 
     name = "00_validate_inputs"
-    always_run = True
     requires = {"network_data": None}
+    produces = {"network_data": None}
 
     def run(self, ctx, period_state=None):
-        mode = getattr(ctx.config, "schema_validation", "warn")
-        failures_dir = ctx.file_system.log_dir / "schema_failures"
-        for attr, model in INPUT_SCHEMAS.items():
-            df = getattr(ctx.network_data, attr, None)
-            if df is None:  # e.g. gdf_ProjectRoutes without projects
-                continue
-            validate_table(
-                model, df, f"{self.name}__{attr}", mode, ctx.logger, failures_dir
-            )
-            setattr(ctx.network_data, attr, trim_to_schema(model, df, config_columns(ctx.config, model)))
+        pass  # the runner validates, trims and saves network_data
+
+    def tables_of(self, name, value):
+        return value.tables()
+
+    def with_tables(self, ctx, name, value, tables):
+        if value is None:  # loaded from a checkpoint
+            return NetworkData.from_tables(ctx.config, ctx.tables_config, tables)
+        for key, table in tables.items():
+            setattr(value, key, table)
+        return value
 
 
 class FlagProjectEdgesStage(Stage):

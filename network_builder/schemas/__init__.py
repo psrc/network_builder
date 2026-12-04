@@ -63,6 +63,8 @@ KEYED_SCHEMAS = {
         "hov_junctions": HOVJunctions,
         "hov_weave_edges": WeaveEdges,
     },
+    # The NetworkData input tables (stage 00_validate_inputs).
+    "network_data": INPUT_SCHEMAS,
 }
 
 
