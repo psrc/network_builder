@@ -14,6 +14,9 @@ class ValidateSettings(BaseModel):
     database: typing.Any = None
     version: typing.Any = None
     file_gdb_path: typing.Any = None
+    # data_source_type "parquet": folder with one <layer>.parquet per table
+    # in tables_config.yaml (relative to the configs folder).
+    parquet_dir: typing.Any = None
 
     # Standard user params:
     output_dir: str
@@ -106,7 +109,7 @@ class ValidateSettings(BaseModel):
 
     @validator("data_source_type")
     def method_is_valid(cls, method: str) -> str:
-        allowed_set = {"enterprise_gdb", "file_gdb"}
+        allowed_set = {"enterprise_gdb", "file_gdb", "parquet"}
         if method not in allowed_set:
             raise ValueError(f"must be in {allowed_set}, got '{method}'")
         return method
@@ -140,6 +143,13 @@ class ValidateSettings(BaseModel):
                 )
             else:
                 return v
+
+
+    @validator("parquet_dir", always=True)
+    def parquet_required_fields_string(cls, v, values, **kwargs):
+        if values.get("data_source_type") == "parquet" and type(v) != str:
+            raise ValueError("parquet_dir must be set when data_source_type is parquet")
+        return v
 
 
 class ValidateTableSettings(BaseModel):

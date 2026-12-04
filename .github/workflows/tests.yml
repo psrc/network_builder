@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    # Emme (inro) is not installed here: the tests that import it skip
+    # themselves (pytest.importorskip), and the small-network build runs
+    # with create_emme_network: false.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install
+        run: |
+          uv venv --python 3.11.14
+          uv pip install -e . "pytest>=8"
+
+      - name: Test
+        run: uv run --no-sync pytest -q

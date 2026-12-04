@@ -15,6 +15,8 @@ from network_builder.utils.log_controller import setup_custom_logger
 from network_builder.utils.data_sources import NetworkData
 from network_builder.pipeline import BuildContext, BuildError, default_pipeline
 from network_builder.pipeline.checkpoints import CheckpointError, CheckpointStore, config_hash
+from pandera.errors import SchemaErrors
+
 from network_builder.schemas import DataError
 
 
@@ -101,6 +103,9 @@ def checkpoint_status(pipeline, store, periods):
 
 def load_config(configs_dir):
     config = yaml.safe_load(open(Path(f"{configs_dir}/config.yaml")))
+    # A relative parquet_dir is relative to the configs folder.
+    if config.get("parquet_dir") and not Path(config["parquet_dir"]).is_absolute():
+        config["parquet_dir"] = str((Path(configs_dir) / config["parquet_dir"]).resolve())
     return ValidateSettings(**config)
 
 
@@ -273,6 +278,14 @@ def build_network(
     except (DataError, BuildError) as exc:
         # Data errors were logged row by row by the schema check.
         ctx.logger.error("Build stopped: %s", exc)
+        sys.exit(1)
+    except SchemaErrors as exc:
+        # schema_validation "error": each failing check was logged.
+        ctx.logger.error(
+            "Build stopped: %s failed its schema checks (schema_validation: error); "
+            "see the Schema lines above and %s",
+            exc.schema.name, ctx.file_system.log_dir / "schema_failures",
+        )
         sys.exit(1)
     except CheckpointError as exc:
         ctx.logger.error("Build stopped: %s", exc)

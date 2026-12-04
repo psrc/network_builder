@@ -1,5 +1,3 @@
-import sqlalchemy
-from pymssql import connect
 from shapely import wkt
 import geopandas as gpd
 import pandas as pd
@@ -24,6 +22,9 @@ def read_from_sde(
 
     cs: cordinate system
     """
+    import sqlalchemy
+    from pymssql import connect
+
     if config.use_sqlalchemy:
         connection_string = (
             """mssql+pyodbc://%s/%s?driver=SQL Server?Trusted_Connection=yes"""
@@ -98,9 +99,20 @@ def open_from_file_gdb(config, layer_name, is_table=False):
     return gdf
 
 
+def open_from_parquet(config, layer_name, is_table=False):
+    """<parquet_dir>/<layer_name>.parquet, read as open_from_file_gdb reads
+    a GDB layer (geometry exploded to single parts, then to output_crs)."""
+    path = Path(config.parquet_dir) / f"{layer_name}.parquet"
+    if is_table:
+        return pd.read_parquet(path)
+    gdf = gpd.read_parquet(path).explode()
+    if config.output_crs:
+        gdf = gdf.to_crs(config.output_crs)
+    return gdf
+
 
 class NetworkData:
-    """The build's input tables, read from SQL Server or a file GDB."""
+    """The build's input tables, read from SQL Server, a file GDB or parquet files."""
 
     # The table attributes (some are None without projects).
     TABLES = (
@@ -173,6 +185,8 @@ class NetworkData:
                 )
             return df
         
+        elif self.config.data_source_type == "parquet":
+            return open_from_parquet(self.config, layer_name, is_table)
         else:
             return open_from_file_gdb(self.config, layer_name, is_table)
 
