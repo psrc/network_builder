@@ -386,7 +386,7 @@ class Pipeline:
             failures_dir = ctx.file_system.log_dir / "schema_failures"
         validated = {}
         for label, schema, df in tables:
-            schema = for_config(schema, ctx.config)  # the config's edge classes
+            schema = for_config(schema, ctx.config)  # the config's schema classes
             result = {}
             failures = validate_table(
                 schema, df, f"{prefix}__{label}", mode, ctx.logger, failures_dir,
@@ -421,7 +421,7 @@ class Pipeline:
         from network_builder.schemas import KEYED_SCHEMAS, config_columns, for_config, trim_to_schema
 
         def trim(schema, df):
-            schema = for_config(schema, ctx.config)  # the config's edge classes
+            schema = for_config(schema, ctx.config)  # the config's schema classes
             return trim_to_schema(schema, df, config_columns(ctx.config, schema))
 
         for name, schema in stage.produces.items():

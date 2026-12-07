@@ -127,7 +127,7 @@ def test_edges_schema_matches_config_keep_lists():
 
     configs = "configs/hotspur_2050_asim_frozen"
     config = yaml.safe_load(open(f"{configs}/config.yaml"))
-    edges = S.edge_schemas_for(load_config(configs)).Edges
+    edges = S.schemas_for(load_config(configs)).Edges
     # the kept columns + every directional column (lanes, tolls, ...)
     expected = (set(config["intermediate_keep_columns"]) - {"projRteID"}) | set(S.directional_pairs(edges))
     required = [n for n, c in edges.to_schema().columns.items() if c.required]
@@ -186,9 +186,7 @@ def test_config_columns_scoped_per_table():
 def test_optional_channelization_validated_when_present_and_kept():
     from pandera.pandas import Field  # noqa: F401
 
-    from network_builder.schemas.edge_family import read_edge_columns
-
-    pierce = S.make_edge_schemas(extra_columns=read_edge_columns("configs/Pierce_config/edge_columns.yaml"))
+    pierce = S.load_schemas("configs/Pierce_config/schemas.py")
     assert "Channelization" in S.schema_columns(pierce.ThinnedEdges)  # so trim keeps it
     assert not pierce.ThinnedEdges.to_schema().columns["Channelization"].required
     assert "Channelization" not in S.schema_columns(S.ThinnedEdges)  # not a shared column

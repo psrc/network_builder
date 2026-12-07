@@ -1,6 +1,9 @@
 # Type of data source that holds source data- valid choices are 'enterprise_gdb' or 'file_gdb'
 
 data_source_type: file_gdb
+# This implementation's table schemas (relative to this folder); see
+# network_builder/schemas/custom.py. run --schema PATH overrides it.
+schema_file: schemas.py
 
 # The following should be filled out if using an 'enterprise_gdb' connection
 

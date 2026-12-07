@@ -193,9 +193,9 @@ class NetworkData:
     def get_tolls(self):
         df = self.get_data(self.tables_config.mode_tolls, True)
         df = df[df["InServiceDate"] == self.config.model_year]
-        from network_builder.schemas import columns_with, edge_schemas_for
+        from network_builder.schemas import columns_with, schemas_for
 
-        toll_columns = columns_with(edge_schemas_for(self.config).Edges, "toll")
+        toll_columns = columns_with(schemas_for(self.config).Edges, "toll")
         return df[self.config.toll_columns + toll_columns]
 
     def get_transit_lines(self):

@@ -42,11 +42,11 @@ class ValidateSettings(BaseModel):
         # YAML reads a bare `off` as the boolean False.
         return "off" if value is False else value
 
-    # The region's extra edge columns (bike types or facilities,
-    # Channelization, ...): a YAML file, relative to the configs folder.
-    # Default: edge_columns.yaml in the configs folder, if there is one.
-    # See network_builder/schemas/edge_family.py.
-    edge_columns_file: Optional[str] = None
+    # This implementation's schema file (Python: DataFrameModel classes that
+    # replace the package's of the same name), relative to the configs
+    # folder; --schema overrides it. Default: the package's schemas. See
+    # network_builder/schemas/custom.py.
+    schema_file: Optional[str] = None
 
     # Debugging: hash each stage's required tables before and after it runs
     # and warn when a stage changed one (slow; also --debug-mutation-check).
@@ -66,8 +66,8 @@ class ValidateSettings(BaseModel):
         if stale:
             raise ValueError(
                 f"{', '.join(stale)} are no longer used: the per-period lane and toll "
-                "columns are built from time_periods, the region's other edge columns "
-                "come from edge_columns.yaml (see network_builder/schemas/edge_family.py). "
+                "the edge columns come from the edge schema (the package's, or this "
+                "implementation's schema_file; see network_builder/schemas/custom.py). "
                 "Remove them from config.yaml."
             )
         return values

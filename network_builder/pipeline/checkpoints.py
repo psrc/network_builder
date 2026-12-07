@@ -45,7 +45,6 @@ CONFIG_FILES = (
     "modes.txt",
     "vehicles.txt",
     "emme_bank_dimensions.json",
-    "edge_columns.yaml",
 )
 
 
@@ -53,11 +52,14 @@ class CheckpointError(RuntimeError):
     """A checkpoint cannot be written, or a resume cannot use the checkpoints."""
 
 
-def config_hash(configs_dir) -> str:
-    """sha256 over CONFIG_FILES in configs_dir (a missing file counts as empty)."""
+def config_hash(configs_dir, schema_file=None) -> str:
+    """sha256 over CONFIG_FILES in configs_dir and the schema file (a
+    missing file counts as empty)."""
     digest = hashlib.sha256()
-    for name in CONFIG_FILES:
-        path = Path(configs_dir) / name
+    files = [(name, Path(configs_dir) / name) for name in CONFIG_FILES]
+    if schema_file:
+        files.append(("schema_file", Path(schema_file)))
+    for name, path in files:
         digest.update(name.encode())
         digest.update(b"\0")
         if path.exists():
@@ -196,7 +198,7 @@ class CheckpointStore:
         if self.manifest.get("config_hash") != self.config_hash:
             message = (
                 "The configs (config.yaml, tables_config.yaml, modes.txt, "
-                "vehicles.txt, emme_bank_dimensions.json, edge_columns.yaml) differ "
+                "vehicles.txt, emme_bank_dimensions.json, schema file) differ "
                 "from those of "
                 f"the run that saved the checkpoints in {self.dir}"
             )

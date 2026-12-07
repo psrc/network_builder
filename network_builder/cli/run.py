@@ -17,7 +17,7 @@ from network_builder.pipeline import BuildContext, BuildError, default_pipeline
 from network_builder.pipeline.checkpoints import CheckpointError, CheckpointStore, config_hash
 from pandera.errors import SchemaErrors
 
-from network_builder.schemas import DataError
+from network_builder.schemas import DataError, schemas_for
 
 
 def add_run_args(parser, multiprocess=True):
@@ -30,6 +30,12 @@ def add_run_args(parser, multiprocess=True):
         type=str,
         metavar="PATH",
         help="path to configs dir",
+    )
+    parser.add_argument(
+        "--schema",
+        metavar="PATH",
+        help="schema file of this implementation (Python; see "
+        "network_builder/schemas/custom.py); overrides config schema_file",
     )
     parser.add_argument(
         "--list-stages",
@@ -101,14 +107,16 @@ def checkpoint_status(pipeline, store, periods):
     return lines
 
 
-def load_config(configs_dir):
+def load_config(configs_dir, schema=None):
+    """config.yaml of configs_dir. Relative paths in it (parquet_dir,
+    schema_file) are relative to configs_dir; schema (--schema, relative to
+    the current folder) replaces schema_file."""
     config = yaml.safe_load(open(Path(f"{configs_dir}/config.yaml")))
-    # Relative paths are relative to the configs folder.
-    for setting in ("parquet_dir", "edge_columns_file"):
+    for setting in ("parquet_dir", "schema_file"):
         if config.get(setting) and not Path(config[setting]).is_absolute():
             config[setting] = str((Path(configs_dir) / config[setting]).resolve())
-    if not config.get("edge_columns_file") and (Path(configs_dir) / "edge_columns.yaml").exists():
-        config["edge_columns_file"] = str((Path(configs_dir) / "edge_columns.yaml").resolve())
+    if schema:
+        config["schema_file"] = str(Path(schema).resolve())
     return ValidateSettings(**config)
 
 
@@ -122,8 +130,10 @@ def run(args):
         pipeline = default_pipeline()
         print(format_stages(pipeline.describe()))
         if args.configs_dir:
-            config = load_config(args.configs_dir)
-            store = CheckpointStore(config.checkpoint_dir, config_hash(args.configs_dir))
+            config = load_config(args.configs_dir, args.schema)
+            store = CheckpointStore(
+                config.checkpoint_dir, config_hash(args.configs_dir, config.schema_file)
+            )
             print()
             print("\n".join(checkpoint_status(pipeline, store, config.time_periods)))
         sys.exit()
@@ -138,6 +148,7 @@ def run(args):
         periods=periods,
         force=args.force,
         debug_mutation_check=args.debug_mutation_check,
+        schema=args.schema,
     )
     sys.exit()
 
@@ -224,21 +235,23 @@ def preflight_resume(pipeline, store, config, start_at, force):
 
 def build_network(
     configs_dir, start_at=None, stop_after=None, periods=None, force=False,
-    debug_mutation_check=False,
+    debug_mutation_check=False, schema=None,
 ):
     start_time = datetime.datetime.now()
 
-    config = load_config(configs_dir)
+    config = load_config(configs_dir, schema)
     if debug_mutation_check:
         config.debug_mutation_check = True
     pipeline = default_pipeline()
     store = None
     if config.save_checkpoints or start_at:
-        store = CheckpointStore(config.checkpoint_dir, config_hash(configs_dir))
+        store = CheckpointStore(config.checkpoint_dir, config_hash(configs_dir, config.schema_file))
     pipeline.checkpoints = store
     pipeline.save_checkpoints = bool(config.save_checkpoints and store is not None)
     try:
-        # Check the stage names (and a resume) before removing any output.
+        # Load and check the schemas (schema file, time periods), the stage
+        # names and a resume before removing any output.
+        schemas_for(config)
         for name in (start_at, stop_after):
             if name:
                 pipeline.stage(name)

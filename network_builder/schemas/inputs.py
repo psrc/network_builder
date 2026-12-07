@@ -9,17 +9,16 @@ from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 from pandera.typing.geopandas import GeoSeries
 
+from network_builder.schemas.edges import Edges
 from network_builder.schemas.junctions import Junctions
 
 
-def trans_ref_edge_fields():
-    """TransRefEdges (network_data.gdf_TransRefEdges): all edges, before the
-    in-service filter. These are added to Edges by make_edge_schemas."""
-    return {
-        "PSRCEdgeID": (Series[int], Field(description="PSRC edge ID", metadata={"directional": False, "thin_compare": False, "key": True}, nullable=False, unique=True)),
-        "InServiceDate": (Series[int], Field(description="First model year in service; projects can update it", nullable=False)),
-        "ActiveLink": (Series[int], Field(description="Kept when > 0 and != 999", nullable=False)),
-    }
+class TransRefEdges(Edges):
+    """network_data.gdf_TransRefEdges: all edges, before the in-service filter."""
+
+    PSRCEdgeID: Series[int] = Field(description="PSRC edge ID", metadata={"directional": False, "thin_compare": False, "key": True}, nullable=False, unique=True)
+    InServiceDate: Series[int] = Field(description="First model year in service; projects can update it", nullable=False)
+    ActiveLink: Series[int] = Field(description="Kept when > 0 and != 999", nullable=False)
 
 
 class InputJunctions(Junctions):
@@ -93,15 +92,16 @@ class TransitPoints(DataFrameModel):
 NO_CHANGE = -1
 
 
-def project_attr(description="New value set by the project; -1 or null = no change", **metadata):
-    return Field(description=description, nullable=True, ge=NO_CHANGE, metadata=metadata or None)
+def project_attr(description="New value set by the project; -1 or null = no change"):
+    """A directional attribute a project sets (an IJ/JI edge column)."""
+    return Field(description=description, nullable=True, ge=NO_CHANGE, metadata={"directional": True})
 
 
-class ProjectRouteColumns(DataFrameModel):
+class ProjectRoutes(DataFrameModel):
     """network_data.gdf_ProjectRoutes (projects in the scenario, in service).
 
-    make_edge_schemas adds to these the new value of every directional,
-    non-toll edge column (ProjectRoutes): with Oneway, the values a project
+    The directional attributes (field metadata directional: the IJ/JI edge
+    columns that are not tolls) and Oneway are the new values a project
     sets on the edges it covers; -1 or null = no change.
     """
 
@@ -114,6 +114,38 @@ class ProjectRouteColumns(DataFrameModel):
     FacilityType: Series[int] = Field(nullable=False)
     Modes: Series[str] = Field(description="New modes; null = no change", nullable=True)
     Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3])
+    IJLanesGPAM: Series[float] = project_attr()
+    IJLanesGPMD: Series[float] = project_attr()
+    IJLanesGPPM: Series[float] = project_attr()
+    IJLanesGPEV: Series[float] = project_attr()
+    IJLanesGPNI: Series[float] = project_attr()
+    JILanesGPAM: Series[float] = project_attr()
+    JILanesGPMD: Series[float] = project_attr()
+    JILanesGPPM: Series[float] = project_attr()
+    JILanesGPEV: Series[float] = project_attr()
+    JILanesGPNI: Series[float] = project_attr()
+    IJLanesHOVAM: Series[float] = project_attr()
+    IJLanesHOVMD: Series[float] = project_attr()
+    IJLanesHOVPM: Series[float] = project_attr()
+    IJLanesHOVEV: Series[float] = project_attr()
+    IJLanesHOVNI: Series[float] = project_attr()
+    JILanesHOVAM: Series[float] = project_attr()
+    JILanesHOVMD: Series[float] = project_attr()
+    JILanesHOVPM: Series[float] = project_attr()
+    JILanesHOVEV: Series[float] = project_attr()
+    JILanesHOVNI: Series[float] = project_attr()
+    IJSpeedLimit: Series[float] = project_attr()
+    JISpeedLimit: Series[float] = project_attr()
+    IJVDFunc: Series[float] = project_attr()
+    JIVDFunc: Series[float] = project_attr()
+    IJLaneCapGP: Series[float] = project_attr()
+    IJLaneCapHOV: Series[float] = project_attr()
+    JILaneCapGP: Series[float] = project_attr()
+    JILaneCapHOV: Series[float] = project_attr()
+    IJLanesTR: Series[float] = project_attr()
+    JILanesTR: Series[float] = project_attr()
+    IJBikeType: Series[float] = project_attr()
+    JIBikeType: Series[float] = project_attr()
     geometry: GeoSeries = Field(description="Project route geometry")
 
     class Config:

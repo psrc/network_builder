@@ -47,7 +47,7 @@ def test_build_error_exits_with_code_1(monkeypatch):
 
     config = SimpleNamespace(save_checkpoints=False, time_periods=["AM"], debug_mutation_check=False)
     ctx = SimpleNamespace(logger=logging.getLogger("test_emme_errors"))
-    monkeypatch.setattr(run_cmd, "load_config", lambda d: config)
+    monkeypatch.setattr(run_cmd, "load_config", lambda d, schema=None: config)
     monkeypatch.setattr(run_cmd, "default_pipeline", FailingPipeline)
     monkeypatch.setattr(run_cmd, "build_context", lambda *a, **k: ctx)
     with pytest.raises(SystemExit) as exc:

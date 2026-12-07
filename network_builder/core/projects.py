@@ -6,7 +6,7 @@ import numpy as np
 import sys
 import os
 
-from network_builder.schemas import columns_with, directional_pairs, edge_schemas_for
+from network_builder.schemas import columns_with, directional_pairs, schemas_for
 
 
 class FlagNetworkFromProjects(object):
@@ -376,7 +376,7 @@ class FlagNetworkFromProjects(object):
 
         # The directional attributes a project sets (ProjectRoutes schema of
         # the config: every directional, non-toll edge column it has).
-        project_routes_schema = edge_schemas_for(self.config).ProjectRoutes
+        project_routes_schema = schemas_for(self.config).ProjectRoutes
         dir_columns = [
             c for c in columns_with(project_routes_schema, "directional")
             if c in project_edges.columns

@@ -1,6 +1,6 @@
 """The columns thinning, link reversal, projects and tolls use come from each
-config's edge schemas (time periods + the region's edge_columns.yaml, see
-schemas/edge_family.py):
+config's schemas (the package's, with those of the config's schema_file in
+their place, see schemas/custom.py):
 
   thinning     compares the thin_compare columns, swaps the directional
                ones, and carries intermediate_keep_columns + the directional
@@ -28,7 +28,8 @@ from network_builder.schemas import (  # noqa: E402
     ScenarioEdges,
     columns_with,
     directional_pairs,
-    edge_schemas_for,
+    load_schemas,
+    schemas_for,
     thin_compare_columns,
 )
 from network_builder.schemas.validate import swap_direction  # noqa: E402
@@ -37,35 +38,35 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIRS = sorted(p.parent for p in ROOT.glob("configs/*/config.yaml")) + [
     ROOT / "tests" / "fixtures" / "small_network" / "configs"
 ]
-# The region columns of each config (edge_columns.yaml).
+# The edge columns each config's schema file adds to the package's.
 REGION_COLUMNS = {
-    "hotspur_2050_asim": {"IJBikeType", "JIBikeType"},
-    "hotspur_2050_asim_frozen": {"IJBikeType", "JIBikeType"},
-    "psrc_config_plexus": {"IJBikeType", "JIBikeType"},
-    "configs": {"IJBikeType", "JIBikeType"},  # the small network
-    "psrc_config": {"IJBikeType", "JIBikeType", "Processing_x"},
-    "psrc_config_asim": {"IJBikeType", "JIBikeType", "Processing_x"},
-    "psrc_config_file_gdb": {"IJBikeType", "JIBikeType", "Processing_x"},
+    "hotspur_2050_asim": set(),  # the package's schemas
+    "hotspur_2050_asim_frozen": set(),
+    "psrc_config_plexus": set(),
+    "configs": set(),  # the small network
+    "psrc_config": {"Processing_x"},
+    "psrc_config_asim": {"Processing_x"},
+    "psrc_config_file_gdb": {"Processing_x"},
     "Pierce_config": {"IJBikeFacility", "JIBikeFacility", "Channelization", "Processing_x"},
 }
 
 
 def setup(configs_dir):
-    """The config's settings and its edge schemas (from its time_periods
-    and edge_columns.yaml; some older configs do not load as a whole)."""
+    """The config's settings and its schemas (from its time_periods and
+    schema_file; some older configs do not load as a whole)."""
     settings = yaml.safe_load((configs_dir / "config.yaml").read_text())
-    edge_columns = configs_dir / "edge_columns.yaml"
+    schema_file = settings.get("schema_file")
     config = SimpleNamespace(
         time_periods=settings["time_periods"],
-        edge_columns_file=str(edge_columns) if edge_columns.exists() else None,
+        schema_file=str(configs_dir / schema_file) if schema_file else None,
     )
-    return settings, edge_schemas_for(config)
+    return settings, schemas_for(config)
 
 
 @pytest.mark.parametrize("configs_dir", CONFIG_DIRS, ids=lambda p: p.name)
 def test_each_config_has_its_region_columns(configs_dir):
     settings, schemas = setup(configs_dir)
-    region = set(schemas.Edges.to_schema().columns) - set(edge_schemas_for(None).Edges.to_schema().columns)
+    region = set(schemas.Edges.to_schema().columns) - set(load_schemas().Edges.to_schema().columns)
     assert region == REGION_COLUMNS[configs_dir.name]
     assert "dir_columns" not in settings and "non_dir_columns" not in settings
 

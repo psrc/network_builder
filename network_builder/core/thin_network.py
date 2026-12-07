@@ -6,7 +6,7 @@ from networkx.algorithms.components import *
 import copy
 import numpy as np
 
-from network_builder.schemas import directional_pairs, edge_schemas_for, thin_compare_columns
+from network_builder.schemas import directional_pairs, schemas_for, thin_compare_columns
 
 
 class ThinNetwork(object):
@@ -20,7 +20,7 @@ class ThinNetwork(object):
         # swapped when comparing an edge against a reversed one: from the
         # schema's field metadata (thin_compare, directional); by default the
         # config's ScenarioEdges.
-        schema = schema or edge_schemas_for(config).ScenarioEdges
+        schema = schema or schemas_for(config).ScenarioEdges
         self._compare_cols = set(thin_compare_columns(schema))
         self._swap = directional_pairs(schema)
         self.thinned_edges_gdf = self._thin_network()

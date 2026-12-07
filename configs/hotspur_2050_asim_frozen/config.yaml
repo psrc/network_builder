@@ -125,9 +125,8 @@ extra_attributes:
   'NODE' : ['lr_walk', 'hdwfr', 'wait', 'invt']
   'TRANSIT_LINE' : ['TransitType', 'frequent']
 
-# Edge columns: the per-period lanes and tolls are built from time_periods;
-# this region's other edge columns (bike types, ...) are in edge_columns.yaml.
-# See network_builder/schemas/edge_family.py.
+# Edge and other table columns: the package's schemas (network_builder/schemas);
+# an implementation with other columns names its own module in schema_file.
 
 toll_columns: ['PSRCEdgeID']  
 

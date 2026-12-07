@@ -50,7 +50,7 @@ def directional_pairs(model):
 
 # Config settings that name columns the build keeps or reads; trimming
 # keeps them even when no schema declares them. (Edge columns a region has
-# and others do not belong in its edge_columns.yaml.)
+# and others do not belong in its schema file, see schemas/custom.py.)
 CONFIG_COLUMN_LISTS = (
     "intermediate_keep_columns",
     "additional_keep_columns",
@@ -97,22 +97,20 @@ def config_columns(config, model=None):
     """
     if model is None:
         return _config_lists(config, CONFIG_COLUMN_LISTS)
-    from network_builder.schemas.inputs import (
-        ProjectRouteColumns,
-        TransitLines,
-        TransitPoints,
-        TurnMovements,
-    )
-    from network_builder.schemas.junctions import Junctions
-    from network_builder.schemas.links import ModelNodes
+    # By class name along the MRO: a schema file's class may replace the
+    # package's rather than subclass it.
+    names = {cls.__name__ for cls in model.__mro__}
 
-    if issubclass(model, (TurnMovements, TransitPoints)):
+    def kind(*schema_names):
+        return bool(names & set(schema_names))
+
+    if kind("TurnMovements", "TransitPoints"):
         return set()
-    if issubclass(model, TransitLines):
+    if kind("TransitLines"):
         return _extra_attributes(config, "TRANSIT_LINE")
-    if issubclass(model, (Junctions, ModelNodes)):
+    if kind("Junctions", "ModelNodes"):
         return _config_lists(config, ["emme_node_columns"]) | _extra_attributes(config, "NODE")
-    if issubclass(model, ProjectRouteColumns):
+    if kind("ProjectRoutes"):
         return _config_lists(config, ["project_columns", "project_update_columns"])
     not_edge = ("emme_node_columns", "extra_attributes", "project_columns", "project_update_columns")
     edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in not_edge]

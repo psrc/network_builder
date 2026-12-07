@@ -146,3 +146,33 @@ def test_schema_failure_stops_the_build(tmp_path):
     assert "Build stopped: TransitLines failed its schema checks" in log
     assert "LineID" in log
     assert (output / "logs" / "schema_failures").is_dir()
+
+
+def test_build_with_a_schema_file_matches_truth(tmp_path):
+    """The config's schema_file replaces the edge chain with one that has an
+    extra optional, compared column (absent from the inputs): same network."""
+    import yaml
+
+    configs, output = make_configs(tmp_path)
+    (configs / "schemas.py").write_text(
+        "from typing import Optional\n"
+        "from pandera.pandas import Field\n"
+        "from pandera.typing import Series\n"
+        "import network_builder.schemas as base\n\n"
+        "class Edges(base.Edges):\n"
+        "    Extra: Optional[Series[int]] = Field(metadata={'thin_compare': True})\n\n"
+        "class ScenarioEdges(Edges, base.ScenarioEdges): pass\n"
+        "class ThinnedEdges(ScenarioEdges, base.ThinnedEdges): pass\n"
+        "class HOVFlaggedEdges(ThinnedEdges, base.HOVFlaggedEdges): pass\n"
+        "class HOVEdges(HOVFlaggedEdges, base.HOVEdges): pass\n"
+        "class TransRefEdges(Edges, base.TransRefEdges): pass\n"
+    )
+    path = configs / "config.yaml"
+    config = yaml.safe_load(path.read_text())
+    config["schema_file"] = "schemas.py"
+    path.write_text(yaml.safe_dump(config, sort_keys=False))
+
+    result = build(configs)
+
+    assert result.returncode == 0, result.stderr[-3000:]
+    assert_matches_truth(output)
