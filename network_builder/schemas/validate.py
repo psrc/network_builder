@@ -52,7 +52,6 @@ def directional_pairs(model):
 # keeps them even when no schema declares them. (Edge columns a region has
 # and others do not belong in its schema file, see schemas/custom.py.)
 CONFIG_COLUMN_LISTS = (
-    "intermediate_keep_columns",
     "additional_keep_columns",
     "toll_columns",
     "project_columns",

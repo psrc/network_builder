@@ -23,6 +23,7 @@ class ThinNetwork(object):
         schema = schema or schemas_for(config).ScenarioEdges
         self._compare_cols = set(thin_compare_columns(schema))
         self._swap = directional_pairs(schema)
+        self._schema_cols = list(schema.to_schema().columns)
         self.thinned_edges_gdf = self._thin_network()
         self.thinned_junctions_gdf = self._thin_junctions()
 
@@ -96,12 +97,9 @@ class ThinNetwork(object):
         """
 
         self._report_duplicate_edges()
-        # Kept on the merged edges: intermediate_keep_columns and every
-        # directional column (lanes, tolls, ...) the edges have.
-        cols = self.config.intermediate_keep_columns + [
-            c for c in self._swap if c in self.network_gdf.columns
-            and c not in self.config.intermediate_keep_columns
-        ]
+        # Kept on the merged edges: every column of the edge schema the
+        # edges have (optional ones only when present).
+        cols = [c for c in self._schema_cols if c in self.network_gdf.columns]
 
         # need to remove any links that are one-way,
         # but share the reverse node sequence

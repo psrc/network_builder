@@ -115,8 +115,6 @@ project_columns : ['projRteID', 'Change_Type', 'Modes', 'FacilityType', 'Oneway'
 # Non directional attributes that can be updated by a project
 project_update_columns : ['Oneway']
 
-intermediate_keep_columns : ['PSRCEdgeID', 'FacilityType', 'NewFacilityType', 'LinkType', 'Modes', 'INode', 'JNode', 'Oneway', 'CountID', 'CountyID', 'CorridorID', 'FGTS', 'geometry', 'projRteID', 'Processing']
-
 emme_link_columns : ['direction', 'i', 'j', 'length', 'modes', 'type', 'lanes', 'vdf', 'ul1', 'ul2', 'ul3', 'toll1', 'toll2', 'toll3', 'trkc1', 'trkc2', 'trkc3', 'ttf']
 
 additional_keep_columns: ['geometry', 'PSRCEdgeID', 'FacilityType', 'Processing', 'projRteID', 'CountID', 'CountyID', 'CorridorID', 'FGTS', 'is_managed', 'bkfac']

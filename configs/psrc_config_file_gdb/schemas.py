@@ -16,6 +16,7 @@ import network_builder.schemas as base
 
 
 class Edges(base.Edges):
+    Processing: Optional[Series[int]] = Field(description="Processing code; these edges have Processing_x instead", nullable=False, metadata={"directional": False, "thin_compare": True})
     Processing_x: Optional[Series[int]] = Field(
         description="Processing code of the edge, when mode_attributes also has one",
         nullable=False,

@@ -48,9 +48,8 @@ ONEWAY_CODES = [0, 1, 2, 3]
 class Edges(DataFrameModel):
     """Edge columns used by the build, for AM, MD, PM, EV and NI.
 
-    These are config intermediate_keep_columns + the directional columns
-    (lanes, speed, capacity, bike type, tolls; projRteID is added by
-    ScenarioEdges). Declared columns
+    Thinning carries these columns through (+ PSRCEdgeID, projRteID of
+    ScenarioEdges; optional ones when present). Declared columns
     are required and non-nullable; other columns are allowed when
     validating (strict=False) but dropped after the stage (see
     pipeline.runner). Types are coerced before checks run.

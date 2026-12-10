@@ -120,18 +120,34 @@ def test_lane_counts_stop_the_build_and_are_reported_by_edge_id(caplog):
     assert S.validate_table(Lanes, df, "x", "off", logger) is None
 
 
-def test_edges_schema_matches_config_keep_lists():
+def test_thinning_keeps_what_intermediate_keep_columns_kept():
+    """Thinning carries the ScenarioEdges columns; the non-directional ones
+    are what the removed config list intermediate_keep_columns named."""
+    from network_builder.cli.run import load_config
+
+    edges = S.schemas_for(load_config("configs/hotspur_2050_asim_frozen")).ScenarioEdges
+    columns = edges.to_schema().columns
+    assert all(c.required for c in columns.values())
+    assert set(columns) - set(S.directional_pairs(edges)) == {
+        "PSRCEdgeID", "FacilityType", "NewFacilityType", "LinkType", "Modes", "INode", "JNode",
+        "Oneway", "CountID", "CountyID", "CorridorID", "FGTS", "geometry", "projRteID", "Processing",
+    }
+
+
+@pytest.mark.parametrize("setting", ["intermediate_keep_columns", "dir_columns"])
+def test_removed_column_lists_are_refused(tmp_path, setting):
+    import shutil
+
     import yaml
 
     from network_builder.cli.run import load_config
 
-    configs = "configs/hotspur_2050_asim_frozen"
-    config = yaml.safe_load(open(f"{configs}/config.yaml"))
-    edges = S.schemas_for(load_config(configs)).Edges
-    # the kept columns + every directional column (lanes, tolls, ...)
-    expected = (set(config["intermediate_keep_columns"]) - {"projRteID"}) | set(S.directional_pairs(edges))
-    required = [n for n, c in edges.to_schema().columns.items() if c.required]
-    assert set(required) == expected
+    configs = tmp_path / "configs"
+    shutil.copytree("tests/fixtures/small_network/configs", configs)
+    path = configs / "config.yaml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), setting: ["PSRCEdgeID"]}))
+    with pytest.raises(Exception, match=f"{setting} are no longer used"):
+        load_config(configs)
 
 
 def test_trim_to_schema_keeps_declared_columns_in_df_order():
@@ -150,7 +166,7 @@ def test_trim_keeps_config_listed_and_optional_columns():
     from types import SimpleNamespace
 
     config = SimpleNamespace(
-        intermediate_keep_columns=["Processing_x", ""],
+        additional_keep_columns=["Processing_x", ""],
         extra_attributes={"LINK": ["Channelization"], "NODE": []},
     )
     assert S.config_columns(config) == {"Processing_x", "Channelization"}
@@ -167,7 +183,7 @@ def test_config_columns_scoped_per_table():
     from types import SimpleNamespace
 
     config = SimpleNamespace(
-        intermediate_keep_columns=["Processing", "FGTS"],
+        additional_keep_columns=["Processing", "FGTS"],
         emme_node_columns=["P_RStalls", "lr_walk"],
         project_columns=["Change_Type", "InServiceDate"],
         extra_attributes={"LINK": ["upslp"], "NODE": ["hdwfr"], "TRANSIT_LINE": ["TransitType", "rail_x"]},

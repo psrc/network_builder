@@ -105,9 +105,8 @@ def thin_network(edges, network_data, config, logger):
     tolled edges. Only nodes with exactly two incident edges are thinned.
 
     Returns (thinned_edges, thinned_junctions):
-      thinned_edges     - keeps intermediate_keep_columns + the directional
-                          columns of the config's edge schema (lanes, tolls,
-                          ...); merged edges get the combined
+      thinned_edges     - keeps the columns of the config's edge schema
+                          (ScenarioEdges) the edges have; merged edges get the combined
                           geometry and new INode/JNode. Adds "NewINode",
                           "NewJNode" (scenario node ids).
       thinned_junctions - junctions at the ends of thinned edges. Adds

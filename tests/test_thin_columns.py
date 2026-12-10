@@ -3,8 +3,8 @@ config's schemas (the package's, with those of the config's schema_file in
 their place, see schemas/custom.py):
 
   thinning     compares the thin_compare columns, swaps the directional
-               ones, and carries intermediate_keep_columns + the directional
-               columns through the merge
+               ones, and carries the schema's columns the edges have through
+               the merge
   links        reverse the directional columns
   projects     set the directional columns of ProjectRoutes
   tolls        the toll columns of Edges
@@ -68,21 +68,14 @@ def test_each_config_has_its_region_columns(configs_dir):
     settings, schemas = setup(configs_dir)
     region = set(schemas.Edges.to_schema().columns) - set(load_schemas().Edges.to_schema().columns)
     assert region == REGION_COLUMNS[configs_dir.name]
-    assert "dir_columns" not in settings and "non_dir_columns" not in settings
-
-
-@pytest.mark.parametrize("configs_dir", CONFIG_DIRS, ids=lambda p: p.name)
-def test_kept_edge_columns_are_declared(configs_dir):
-    """intermediate_keep_columns are carried through thinning: each must be
-    an edge column of the config (projRteID is added by ScenarioEdges)."""
-    settings, schemas = setup(configs_dir)
-    assert set(settings["intermediate_keep_columns"]) <= set(schemas.ScenarioEdges.to_schema().columns)
+    removed = {"dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns"}
+    assert not removed & set(settings)
 
 
 def test_regression_config_columns():
     settings, schemas = setup(ROOT / "configs" / "hotspur_2050_asim_frozen")
     directional = set(directional_pairs(schemas.ScenarioEdges))
-    carried = set(settings["intermediate_keep_columns"]) | directional
+    carried = set(schemas.ScenarioEdges.to_schema().columns)
     assert len(directional) == 92  # 32 lane, speed, ... columns + 60 tolls
     assert len(columns_with(schemas.Edges, "toll")) == 60
     assert len(directional_pairs(schemas.ProjectRoutes)) == 32
