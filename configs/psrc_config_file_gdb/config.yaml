@@ -129,12 +129,6 @@ project_columns : ['projRteID', 'Change_Type', 'Modes', 'FacilityType', 'Oneway'
 # Non directional attributes that can be updated by a project
 project_update_columns : ['Oneway']
 
-emme_link_columns : ['direction', 'i', 'j', 'length', 'modes', 'type', 'lanes', 'vdf', 'ul1', 'ul2', 'ul3', 'toll1', 'toll2', 'toll3', 'trkc1', 'trkc2', 'trkc3', 'ttf']
-
-additional_keep_columns: ['geometry', 'PSRCEdgeID', 'FacilityType', 'Processing_x', 'projRteID', 'CountID', 'CountyID', 'CorridorID', 'FGTS', 'is_managed', 'bkfac']
-
-emme_node_columns : ['is_zone', 'i', 'Processing', 'P_RStalls', 'PSRCjunctID', 'lr_walk',  'hdwfr', 'wait', 'invt']
-
 
 # links with these modes use time, not speed limit. 
 link_time_facility_types : [12, 13, 15, 16]

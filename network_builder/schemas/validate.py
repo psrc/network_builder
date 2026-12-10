@@ -52,12 +52,9 @@ def directional_pairs(model):
 # keeps them even when no schema declares them. (Edge columns a region has
 # and others do not belong in its schema file, see schemas/custom.py.)
 CONFIG_COLUMN_LISTS = (
-    "additional_keep_columns",
     "toll_columns",
     "project_columns",
     "project_update_columns",
-    "emme_link_columns",
-    "emme_node_columns",
     "extra_attributes",  # {"LINK": [...], "NODE": [...], ...}
 )
 
@@ -80,10 +77,10 @@ def _config_lists(config, settings):
 def config_columns(config, model=None):
     """Column names the config's column settings name for model's table.
 
-    Most lists name edge and link columns; emme_node_columns and the
+    toll_columns names edge columns; the project lists and the
     extra_attributes keys name columns of other tables. Each table keeps
     only the names meant for it:
-      - junctions and nodes: emme_node_columns + extra_attributes["NODE"]
+      - junctions and nodes: extra_attributes["NODE"]
       - transit lines: extra_attributes["TRANSIT_LINE"]
       - turns and transit points: none
       - project routes: project_columns + project_update_columns (what
@@ -108,10 +105,10 @@ def config_columns(config, model=None):
     if kind("TransitLines"):
         return _extra_attributes(config, "TRANSIT_LINE")
     if kind("Junctions", "ModelNodes"):
-        return _config_lists(config, ["emme_node_columns"]) | _extra_attributes(config, "NODE")
+        return _extra_attributes(config, "NODE")
     if kind("ProjectRoutes"):
         return _config_lists(config, ["project_columns", "project_update_columns"])
-    not_edge = ("emme_node_columns", "extra_attributes", "project_columns", "project_update_columns")
+    not_edge = ("extra_attributes", "project_columns", "project_update_columns")
     edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in not_edge]
     return _config_lists(config, edge_lists) | _extra_attributes(config, "LINK")
 

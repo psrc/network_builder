@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from shapely.geometry import LineString
 
-from network_builder.schemas import directional_pairs, schemas_for
+from network_builder.schemas import columns_with, directional_pairs, schema_columns, schemas_for
 
 
 class BuildScenarioLinks(object):
@@ -28,20 +28,24 @@ class BuildScenarioLinks(object):
         self.junctions = self._create_junctions()
 
     def _create_junctions(self):
+        # The node columns of the config's ModelNodes schema, in its order;
+        # the ones the junctions lack are created empty.
+        node_columns = [c for c in schema_columns(schemas_for(self.config).ModelNodes) if c != "geometry"]
         junctions = pd.concat(
-            [self.junctions_gdf, pd.DataFrame(columns=self.config.emme_node_columns)]
+            [self.junctions_gdf, pd.DataFrame(columns=node_columns)]
         )
         junctions["i"] = junctions["ScenarioNodeID"]
         junctions["is_zone"] = np.where(
             junctions["ScenarioNodeID"] <= int(self.config.max_zone_number), 1, 0
         ).astype(int)
-        junctions = junctions[self.config.emme_node_columns + ["geometry"]]
+        junctions = junctions[node_columns + ["geometry"]]
         return junctions
 
     def create_full_model_network(self):
-        # add columns for emme
+        # add the Emme link attributes (ModelLinks columns with metadata emme)
+        links_schema = schemas_for(self.config).ModelLinks
         network = pd.concat(
-            [self.network_gdf, pd.DataFrame(columns=self.config.emme_link_columns)]
+            [self.network_gdf, pd.DataFrame(columns=columns_with(links_schema, "emme"))]
         )
 
         # because a two way GP lane does not always have two way GP
@@ -126,8 +130,10 @@ class BuildScenarioLinks(object):
 
         network["bkfac"] = network["IJBikeType"]
 
+        # The ModelLinks columns, in its order (optional ones when present);
+        # id is added below.
         network = network[
-            self.config.emme_link_columns + self.config.additional_keep_columns
+            [c for c in schema_columns(links_schema) if c != "id" and c in network.columns]
         ]
         network.i = network.i.astype(int)
         network.j = network.j.astype(int)

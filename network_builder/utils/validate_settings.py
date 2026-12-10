@@ -62,11 +62,14 @@ class ValidateSettings(BaseModel):
     def _no_column_lists(cls, values):
         # Replaced by the edge schemas: a config that still sets them would
         # expect them to have an effect.
-        stale = [k for k in ("dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns") if k in values]
+        stale = [k for k in (
+            "dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns",
+            "emme_link_columns", "additional_keep_columns", "emme_node_columns",
+        ) if k in values]
         if stale:
             raise ValueError(
-                f"{', '.join(stale)} are no longer used: the edge columns the build "
-                "compares, swaps and keeps come from the edge schema (the package's, or this "
+                f"{', '.join(stale)} are no longer used: the edge, link and node columns the "
+                "build compares, swaps and keeps come from the schemas (the package's, or this "
                 "implementation's schema_file; see network_builder/schemas/custom.py). "
                 "Remove them from config.yaml."
             )
@@ -108,9 +111,6 @@ class ValidateSettings(BaseModel):
     toll_columns: list
     project_columns: list
     project_update_columns: list
-    emme_link_columns: list
-    additional_keep_columns: list
-    emme_node_columns: list
     link_time_facility_types: list
     hot_rate_dict: dict
     hot_tolls: dict

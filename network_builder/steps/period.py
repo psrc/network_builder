@@ -68,12 +68,13 @@ def build_model_links(tod_edges, tod_junctions, time_period, config, logger):
     config.reversibles[time_period]) and logs any duplicate link ids.
 
     Returns (model_links, model_nodes):
-      model_links - one row per directed link. Adds the Emme link columns
-                    (config.emme_link_columns: direction, i, j, length,
-                    modes, type, lanes, vdf, ul1-ul3, toll1-toll3,
-                    trkc1-trkc3, ttf), "id" ("i-j"), "bkfac"; IJ/JI
+      model_links - one row per directed link, with the columns of the
+                    config's ModelLinks schema: the Emme link attributes
+                    (direction, i, j, length, modes, type, lanes, vdf,
+                    ul1-ul3, toll1-toll3, trkc1-trkc3, ttf), the edge
+                    columns kept, "bkfac" and "id" ("i-j"); IJ/JI
                     attributes are swapped on reverse links.
-      model_nodes - adds the Emme node columns (config.emme_node_columns),
+      model_nodes - the columns of the config's ModelNodes schema, with
                     "i" (= ScenarioNodeID) and "is_zone".
     """
     scenario_links = BuildScenarioLinks(

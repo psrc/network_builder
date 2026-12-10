@@ -134,7 +134,24 @@ def test_thinning_keeps_what_intermediate_keep_columns_kept():
     }
 
 
-@pytest.mark.parametrize("setting", ["intermediate_keep_columns", "dir_columns"])
+def test_links_and_nodes_have_what_the_removed_lists_named():
+    """The link and node columns, in order, are what the removed config
+    lists emme_link_columns + additional_keep_columns and
+    emme_node_columns named (+ the link id and optional Channelization)."""
+    emme = ["direction", "i", "j", "length", "modes", "type", "lanes", "vdf", "ul1", "ul2", "ul3",
+            "toll1", "toll2", "toll3", "trkc1", "trkc2", "trkc3", "ttf"]
+    kept = ["geometry", "PSRCEdgeID", "FacilityType", "Processing", "projRteID", "CountID",
+            "CountyID", "CorridorID", "FGTS", "is_managed", "bkfac"]
+    assert S.columns_with(S.ModelLinks, "emme") == emme
+    assert S.schema_columns(S.ModelLinks) == ["id"] + emme + kept + ["Channelization"]
+    assert S.schema_columns(S.ModelNodes) == [
+        "is_zone", "i", "Processing", "P_RStalls", "PSRCjunctID", "lr_walk", "hdwfr", "wait", "invt", "geometry",
+    ]
+
+
+@pytest.mark.parametrize("setting", [
+    "dir_columns", "intermediate_keep_columns", "emme_link_columns", "additional_keep_columns", "emme_node_columns",
+])
 def test_removed_column_lists_are_refused(tmp_path, setting):
     import shutil
 
@@ -166,7 +183,7 @@ def test_trim_keeps_config_listed_and_optional_columns():
     from types import SimpleNamespace
 
     config = SimpleNamespace(
-        additional_keep_columns=["Processing_x", ""],
+        toll_columns=["Processing_x", ""],
         extra_attributes={"LINK": ["Channelization"], "NODE": []},
     )
     assert S.config_columns(config) == {"Processing_x", "Channelization"}
@@ -174,7 +191,7 @@ def test_trim_keeps_config_listed_and_optional_columns():
     df = junctions([10.0, 11.0])
     df["Processing_x"] = [1, 2]
     df["EditNotes"] = ["a", "b"]
-    config.emme_node_columns = ["Processing_x"]
+    config.extra_attributes["NODE"] = ["Processing_x"]
     trimmed = S.trim_to_schema(S.ThinnedJunctions, df, S.config_columns(config, S.ThinnedJunctions))
     assert "Processing_x" in trimmed.columns and "EditNotes" not in trimmed.columns
 
@@ -183,16 +200,15 @@ def test_config_columns_scoped_per_table():
     from types import SimpleNamespace
 
     config = SimpleNamespace(
-        additional_keep_columns=["Processing", "FGTS"],
-        emme_node_columns=["P_RStalls", "lr_walk"],
+        toll_columns=["Processing", "FGTS"],
         project_columns=["Change_Type", "InServiceDate"],
         extra_attributes={"LINK": ["upslp"], "NODE": ["hdwfr"], "TRANSIT_LINE": ["TransitType", "rail_x"]},
     )
     assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "upslp"}
     assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "upslp"}
     assert S.config_columns(config, S.ProjectRoutes) == {"Change_Type", "InServiceDate"}
-    assert S.config_columns(config, S.InputJunctions) == {"P_RStalls", "lr_walk", "hdwfr"}
-    assert S.config_columns(config, S.ModelNodes) == {"P_RStalls", "lr_walk", "hdwfr"}
+    assert S.config_columns(config, S.InputJunctions) == {"hdwfr"}
+    assert S.config_columns(config, S.ModelNodes) == {"hdwfr"}
     assert S.config_columns(config, S.TransitLines) == {"TransitType", "rail_x"}
     assert S.config_columns(config, S.TurnMovements) == set()
     assert S.config_columns(config, S.ModelTurns) == set()

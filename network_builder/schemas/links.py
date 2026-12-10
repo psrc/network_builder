@@ -25,41 +25,43 @@ from network_builder.schemas.inputs import TurnMovements
 class ModelLinks(DataFrameModel):
     """One row per directed Emme link (12).
 
-    Columns: config emme_link_columns + additional_keep_columns + id, all
-    written to the edges shapefile.
+    The Emme link attributes (metadata emme: created empty on the edges,
+    then set by BuildScenarioLinks), then the edge columns the links keep,
+    then id; all written to the edges shapefile in this order. Optional
+    columns (Channelization) are kept when the edges have them.
     """
 
     id: Series[str] = Field(description='Link id, "i-j"', nullable=False, unique=True, metadata={"key": True})
-    i: Series[int] = Field(description="From node (Emme node id)", nullable=False)
-    j: Series[int] = Field(description="To node (Emme node id)", nullable=False)
-    direction: Series[int] = Field(description="Constant 1 (config standard_links.direction)", nullable=False)
-    length: Series[float] = Field(description="Length in miles", nullable=False, ge=0)
-    modes: Series[str] = Field(description="Emme mode letters", nullable=False)
-    type: Series[int] = Field(description="Emme link type", nullable=False)
-    lanes: Series[float] = Field(description="Lanes in this direction and period", nullable=False, ge=0, metadata={"stop_on_failure": True})
-    vdf: Series[int] = Field(description="Volume-delay function", nullable=False)
-    ul1: Series[float] = Field(description="Lane capacity (IJLaneCapGP)", nullable=False)
-    ul2: Series[float] = Field(description="Speed limit (IJSpeedLimit)", nullable=False)
-    ul3: Series[float] = Field(description="NewFacilityType", nullable=False)
-    toll1: Series[float] = Field(description="SOV toll", nullable=False)
-    toll2: Series[float] = Field(description="HOV2 toll", nullable=False)
-    toll3: Series[float] = Field(description="HOV3 toll", nullable=False)
-    trkc1: Series[float] = Field(description="Light truck toll", nullable=False)
-    trkc2: Series[float] = Field(description="Medium truck toll", nullable=False)
-    trkc3: Series[float] = Field(description="Heavy truck toll", nullable=False)
-    ttf: Series[float] = Field(description="Transit time function (from IJLanesTR); null on weave links", nullable=True)
-    bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True)
-    FacilityType: Series[int] = Field(description="Facility type", nullable=False)
+    direction: Series[int] = Field(description="Constant 1 (config standard_links.direction)", nullable=False, metadata={"emme": True})
+    i: Series[int] = Field(description="From node (Emme node id)", nullable=False, metadata={"emme": True})
+    j: Series[int] = Field(description="To node (Emme node id)", nullable=False, metadata={"emme": True})
+    length: Series[float] = Field(description="Length in miles", nullable=False, ge=0, metadata={"emme": True})
+    modes: Series[str] = Field(description="Emme mode letters", nullable=False, metadata={"emme": True})
+    type: Series[int] = Field(description="Emme link type", nullable=False, metadata={"emme": True})
+    lanes: Series[float] = Field(description="Lanes in this direction and period", nullable=False, ge=0, metadata={"emme": True, "stop_on_failure": True})
+    vdf: Series[int] = Field(description="Volume-delay function", nullable=False, metadata={"emme": True})
+    ul1: Series[float] = Field(description="Lane capacity (IJLaneCapGP)", nullable=False, metadata={"emme": True})
+    ul2: Series[float] = Field(description="Speed limit (IJSpeedLimit)", nullable=False, metadata={"emme": True})
+    ul3: Series[float] = Field(description="NewFacilityType", nullable=False, metadata={"emme": True})
+    toll1: Series[float] = Field(description="SOV toll", nullable=False, metadata={"emme": True})
+    toll2: Series[float] = Field(description="HOV2 toll", nullable=False, metadata={"emme": True})
+    toll3: Series[float] = Field(description="HOV3 toll", nullable=False, metadata={"emme": True})
+    trkc1: Series[float] = Field(description="Light truck toll", nullable=False, metadata={"emme": True})
+    trkc2: Series[float] = Field(description="Medium truck toll", nullable=False, metadata={"emme": True})
+    trkc3: Series[float] = Field(description="Heavy truck toll", nullable=False, metadata={"emme": True})
+    ttf: Series[float] = Field(description="Transit time function (from IJLanesTR); null on weave links", nullable=True, metadata={"emme": True})
+    geometry: GeoSeries = Field(description="Link line geometry, in the link direction")
     PSRCEdgeID: Series[float] = Field(description="Source edge; null on weave links", nullable=True)
+    FacilityType: Series[int] = Field(description="Facility type", nullable=False)
     Processing: Series[float] = Field(description="Processing code; on weave links the GP junction's, null when it has none", nullable=True)
     projRteID: Series[float] = Field(description="Updating project; null on weave links", nullable=True)
     CountID: Series[float] = Field(description="Count ID; null on weave links", nullable=True)
     CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True)
     CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True)
     FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True)
-    Channelization: Optional[Series[float]] = Field(description="Extra lanes when config.add_channelization (null on weave links)", nullable=True, ge=0)
     is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1])
-    geometry: GeoSeries = Field(description="Link line geometry, in the link direction")
+    bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True)
+    Channelization: Optional[Series[float]] = Field(description="Extra lanes when config.add_channelization (null on weave links)", nullable=True, ge=0)
 
     class Config:
         coerce = True
@@ -92,13 +94,14 @@ class FinalLinks(WeightedLinks):
 
 
 class ModelNodes(DataFrameModel):
-    """One row per Emme node (12)."""
+    """One row per Emme node (12): these columns, in this order (the ones
+    the junctions lack are created empty)."""
 
-    i: Series[int] = Field(description="Emme node id (ScenarioNodeID)", nullable=False, unique=True)
     is_zone: Series[int] = Field(description="1 for zone centroids", nullable=False, isin=[0, 1])
-    PSRCjunctID: Series[int] = Field(description="Source junction", nullable=False)
-    P_RStalls: Series[float] = Field(description="Park-and-ride stalls; null when the node is not a lot", nullable=True)
+    i: Series[int] = Field(description="Emme node id (ScenarioNodeID)", nullable=False, unique=True)
     Processing: Series[float] = Field(description="Processing code of the junction (external stations); null when it has none", nullable=True)
+    P_RStalls: Series[float] = Field(description="Park-and-ride stalls; null when the node is not a lot", nullable=True)
+    PSRCjunctID: Series[int] = Field(description="Source junction", nullable=False)
     lr_walk: Series[float] = Field(description="Emme node extra attribute; filled when loading Emme", nullable=True)
     hdwfr: Series[float] = Field(description="Emme node extra attribute; filled when loading Emme", nullable=True)
     wait: Series[float] = Field(description="Emme node extra attribute; filled when loading Emme", nullable=True)
