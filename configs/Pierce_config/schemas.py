@@ -16,6 +16,7 @@ from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 from pandera.typing.geopandas import GeoSeries
 
+import network_builder.schemas as base
 from network_builder.schemas.edges import ONEWAY_CODES
 from network_builder.schemas.inputs import NO_CHANGE, project_attr
 
@@ -291,25 +292,25 @@ class ModelLinks(DataFrameModel):
     ul1: Series[float] = Field(description="Lane capacity (IJLaneCapGP)", nullable=False, metadata={"emme": True})
     ul2: Series[float] = Field(description="Speed limit (IJSpeedLimit)", nullable=False, metadata={"emme": True})
     ul3: Series[float] = Field(description="NewFacilityType", nullable=False, metadata={"emme": True})
-    toll1: Series[float] = Field(description="SOV toll", nullable=False, metadata={"emme": True})
-    toll2: Series[float] = Field(description="HOV2 toll", nullable=False, metadata={"emme": True})
-    toll3: Series[float] = Field(description="HOV3 toll", nullable=False, metadata={"emme": True})
-    trkc1: Series[float] = Field(description="Light truck toll", nullable=False, metadata={"emme": True})
-    trkc2: Series[float] = Field(description="Medium truck toll", nullable=False, metadata={"emme": True})
-    trkc3: Series[float] = Field(description="Heavy truck toll", nullable=False, metadata={"emme": True})
-    ttf: Series[float] = Field(description="Transit time function (from IJLanesTR); null on weave links", nullable=True, metadata={"emme": True})
+    toll1: Series[float] = Field(description="SOV toll", nullable=False, metadata={"emme_extra": True, "emme": True})
+    toll2: Series[float] = Field(description="HOV2 toll", nullable=False, metadata={"emme_extra": True, "emme": True})
+    toll3: Series[float] = Field(description="HOV3 toll", nullable=False, metadata={"emme_extra": True, "emme": True})
+    trkc1: Series[float] = Field(description="Light truck toll", nullable=False, metadata={"emme_extra": True, "emme": True})
+    trkc2: Series[float] = Field(description="Medium truck toll", nullable=False, metadata={"emme_extra": True, "emme": True})
+    trkc3: Series[float] = Field(description="Heavy truck toll", nullable=False, metadata={"emme_extra": True, "emme": True})
+    ttf: Series[float] = Field(description="Transit time function (from IJLanesTR); null on weave links", nullable=True, metadata={"emme_extra": True, "emme": True})
     geometry: GeoSeries = Field(description="Link line geometry, in the link direction")
     PSRCEdgeID: Series[float] = Field(description="Source edge; null on weave links", nullable=True)
-    FacilityType: Series[int] = Field(description="Facility type", nullable=False)
+    FacilityType: Series[int] = Field(description="Facility type", nullable=False, metadata={"emme_extra": True})
     Processing_x: Series[float] = Field(description="Processing code of the edge (Processing_x); on weave links the GP junction's, null when it has none", nullable=True)
     projRteID: Series[float] = Field(description="Updating project; null on weave links", nullable=True)
-    CountID: Series[float] = Field(description="Count ID; null on weave links", nullable=True)
-    CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True)
-    CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True)
-    FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True)
-    is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1])
-    bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True)
-    Channelization: Optional[Series[float]] = Field(description="Extra lanes when config.add_channelization (null on weave links)", nullable=True, ge=0)
+    CountID: Series[float] = Field(description="Count ID; null on weave links", nullable=True, metadata={"emme_extra": True})
+    CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True, metadata={"emme_extra": True})
+    CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True, metadata={"emme_extra": True})
+    FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True, metadata={"emme_extra": True})
+    is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1], metadata={"emme_extra": True})
+    bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True, metadata={"emme_extra": True})
+    Channelization: Optional[Series[float]] = Field(description="Extra lanes when config.add_channelization (null on weave links)", nullable=True, ge=0, metadata={"emme_extra": True})
 
     class Config:
         coerce = True
@@ -338,4 +339,11 @@ class FinalLinks(WeightedLinks):
         description="Average upslope; -1 when the bike network is off or the slope cannot be computed",
         nullable=False,
         ge=-1,
+        metadata={"emme_extra": True},
     )
+
+
+class TransitLines(base.TransitLines):
+    """frequent is not an Emme extra attribute here."""
+
+    frequent: Series[int] = Field(description="Frequent-service flag", nullable=False, isin=[0, 1])

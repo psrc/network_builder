@@ -200,8 +200,10 @@ def export_build_files(my_project, time_period, has_transit, file_system):
     """Export the period's Emme scenario as .in transaction files.
 
     roadway/<p>_roadway.in, turns/<p>_turns.in, shape/<p>_shape.in,
-    extra_attributes/<p>_link_attributes.in (LINK, NODE, and TRANSIT_LINE
-    when has_transit), and transit/<p>_transit.in when has_transit.
+    extra_attributes/<p>_link_attributes.in (the LINK and NODE extra
+    attributes, and TRANSIT_LINE when has_transit: the schema columns
+    flagged emme_extra, in field order), and transit/<p>_transit.in when
+    has_transit.
     """
     my_project.change_primary_scenario(time_period)
 

@@ -14,6 +14,7 @@ import shutil
 from shutil import copy2 as shcopy
 
 from network_builder.pipeline.stage import BuildError
+from network_builder.schemas import emme_extra_attributes, schemas_for
 
 
 
@@ -71,7 +72,9 @@ class EmmeNetwork(object):
         self._load_network_elements(scenario)
 
     def _create_extra_attributes(self, scenario):
-        for type, atts in self.config.extra_attributes.items():
+        # The columns flagged emme_extra in the config's schemas.
+        self.extra_attributes = emme_extra_attributes(schemas_for(self.config))
+        for type, atts in self.extra_attributes.items():
             for att in atts:
                 att = "@" + att
                 scenario.create_extra_attribute(type, att.lower())
@@ -87,7 +90,7 @@ class EmmeNetwork(object):
                 emme_node = network.create_regular_node(node.i)
             emme_node.x = node.geometry.x
             emme_node.y = node.geometry.y
-            for att in self.config.extra_attributes["NODE"]:
+            for att in self.extra_attributes["NODE"]:
                 emme_node["@" + att.lower()] = node[att]
 
         for link in self.links.iterrows():
@@ -107,7 +110,7 @@ class EmmeNetwork(object):
                 emme_link.data2 = round(link.ul2, 2)
                 emme_link.data3 = int(link.ul3)
                 # extra attributes:
-                for att in self.config.extra_attributes["LINK"]:
+                for att in self.extra_attributes["LINK"]:
                     emme_link["@" + att.lower()] = link[att]
 
                 emme_link.vertices = vertices = list(link.geometry.coords)[1:-1]
@@ -165,7 +168,7 @@ class EmmeNetwork(object):
                 emme_line.headway = line["Headway_" + self.time_period]
                 emme_line.data1 = line.Processing
                 emme_line.data3 = line.Operator
-                for att in self.config.extra_attributes["TRANSIT_LINE"]:
+                for att in self.extra_attributes["TRANSIT_LINE"]:
                     emme_line["@" + att.lower()] = line[att]
 
             x = 0

@@ -108,13 +108,6 @@ reversibles:
   'EV' : [False, True]
   'NI' : [False, True]
 
-extra_attributes:
-  'LINK' : ['FacilityType', 'CountyID', 'CountID', 'CorridorID', 'is_managed', 'PSRCEdgeID', 'upslp','bkfac', 'toll1', 'toll2', 'toll3', 'trkc1', 'trkc2', 'trkc3', 'FGTS', 'ttf']
-  'NODE' : ['lr_walk', 'hdwfr', 'wait', 'invt']
-  'TRANSIT_LINE' : ['TransitType']
-
-toll_columns: ['PSRCEdgeID']  
-
 # Attributes in addition to the dir_attributes that can get updated by projects
 project_columns : ['projRteID', 'Change_Type', 'Modes', 'FacilityType', 'Oneway', 'InServiceDate']
 

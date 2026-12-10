@@ -22,6 +22,18 @@ def columns_with(model, key):
     ]
 
 
+def emme_extra_attributes(schemas):
+    """The Emme extra attributes by Emme element type: the columns flagged
+    emme_extra of FinalLinks (LINK), ModelNodes (NODE) and TransitLines
+    (TRANSIT_LINE), in schema field order. Each is created as @<name lower>.
+    schemas: the build's schemas (schemas_for(config))."""
+    return {
+        "LINK": columns_with(schemas.FinalLinks, "emme_extra"),
+        "NODE": columns_with(schemas.ModelNodes, "emme_extra"),
+        "TRANSIT_LINE": columns_with(schemas.TransitLines, "emme_extra"),
+    }
+
+
 def thin_compare_columns(model):
     """Columns two edges must agree on to be merged when thinning (field
     metadata thin_compare), optional ones included."""
@@ -48,69 +60,38 @@ def directional_pairs(model):
     return pairs
 
 
-# Config settings that name columns the build keeps or reads; trimming
-# keeps them even when no schema declares them. (Edge columns a region has
-# and others do not belong in its schema file, see schemas/custom.py.)
+# Config settings that name columns the build reads; trimming keeps them
+# even when no schema declares them. Every other column the build keeps is
+# declared in a schema (the package's, or the config's schema_file; see
+# schemas/custom.py).
 CONFIG_COLUMN_LISTS = (
-    "toll_columns",
     "project_columns",
     "project_update_columns",
-    "extra_attributes",  # {"LINK": [...], "NODE": [...], ...}
 )
-
-
-def _extra_attributes(config, kind):
-    extra = getattr(config, "extra_attributes", None) or {}
-    return set(c for c in extra.get(kind, []) if c) if isinstance(extra, dict) else set()
 
 
 def _config_lists(config, settings):
     names = set()
     for setting in settings:
-        value = getattr(config, setting, None) or []
-        lists = value.values() if isinstance(value, dict) else [value]
-        for columns in lists:
-            names.update(c for c in columns if c)
+        names.update(c for c in getattr(config, setting, None) or [] if c)
     return names
 
 
 def config_columns(config, model=None):
     """Column names the config's column settings name for model's table.
 
-    toll_columns names edge columns; the project lists and the
-    extra_attributes keys name columns of other tables. Each table keeps
-    only the names meant for it:
-      - junctions and nodes: extra_attributes["NODE"]
-      - transit lines: extra_attributes["TRANSIT_LINE"]
-      - turns and transit points: none
-      - project routes: project_columns + project_update_columns (what
-        core/projects.py reads from them; the directional attributes are
-        declared by the config's ProjectRoutes schema)
-      - every other table (edges, links, ...): the edge lists (not the
-        project lists, which name project-route columns) +
-        extra_attributes["LINK"]
-    With model None, every name in every list.
+    The project lists name project-route columns (what core/projects.py
+    reads; the directional attributes are declared by the config's
+    ProjectRoutes schema), so only ProjectRoutes keeps them; other tables
+    keep none. With model None, every name in every list.
     """
     if model is None:
         return _config_lists(config, CONFIG_COLUMN_LISTS)
     # By class name along the MRO: a schema file's class may replace the
     # package's rather than subclass it.
-    names = {cls.__name__ for cls in model.__mro__}
-
-    def kind(*schema_names):
-        return bool(names & set(schema_names))
-
-    if kind("TurnMovements", "TransitPoints"):
-        return set()
-    if kind("TransitLines"):
-        return _extra_attributes(config, "TRANSIT_LINE")
-    if kind("Junctions", "ModelNodes"):
-        return _extra_attributes(config, "NODE")
-    if kind("ProjectRoutes"):
-        return _config_lists(config, ["project_columns", "project_update_columns"])
-    not_edge = ("extra_attributes", "project_columns", "project_update_columns")
-    edge_lists = [s for s in CONFIG_COLUMN_LISTS if s not in not_edge]
-    return _config_lists(config, edge_lists) | _extra_attributes(config, "LINK")
+    if "ProjectRoutes" in {cls.__name__ for cls in model.__mro__}:
+        return _config_lists(config, CONFIG_COLUMN_LISTS)
+    return set()
 
 
 def trim_to_schema(model, df, keep_also=()):

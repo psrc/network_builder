@@ -68,7 +68,10 @@ def test_each_config_has_its_region_columns(configs_dir):
     settings, schemas = setup(configs_dir)
     region = set(schemas.Edges.to_schema().columns) - set(load_schemas().Edges.to_schema().columns)
     assert region == REGION_COLUMNS[configs_dir.name]
-    removed = {"dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns"}
+    removed = {
+        "dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns", "emme_link_columns",
+        "additional_keep_columns", "emme_node_columns", "extra_attributes", "toll_columns",
+    }
     assert not removed & set(settings)
 
 

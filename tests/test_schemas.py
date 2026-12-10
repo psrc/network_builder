@@ -151,6 +151,7 @@ def test_links_and_nodes_have_what_the_removed_lists_named():
 
 @pytest.mark.parametrize("setting", [
     "dir_columns", "intermediate_keep_columns", "emme_link_columns", "additional_keep_columns", "emme_node_columns",
+    "extra_attributes", "toll_columns",
 ])
 def test_removed_column_lists_are_refused(tmp_path, setting):
     import shutil
@@ -179,40 +180,35 @@ def test_trim_to_schema_keeps_declared_columns_in_df_order():
     assert S.trim_to_schema(S.ThinnedJunctions, trimmed) is trimmed  # nothing to drop
 
 
-def test_trim_keeps_config_listed_and_optional_columns():
+def test_trim_keeps_project_listed_columns_on_project_routes_only():
     from types import SimpleNamespace
 
-    config = SimpleNamespace(
-        toll_columns=["Processing_x", ""],
-        extra_attributes={"LINK": ["Channelization"], "NODE": []},
-    )
-    assert S.config_columns(config) == {"Processing_x", "Channelization"}
+    config = SimpleNamespace(project_columns=["Change_Type", ""], project_update_columns=["Oneway"])
+    assert S.config_columns(config) == {"Change_Type", "Oneway"}
+    assert S.config_columns(config, S.ProjectRoutes) == {"Change_Type", "Oneway"}
+    for model in (S.ThinnedEdges, S.FinalLinks, S.InputJunctions, S.ModelNodes, S.TransitLines,
+                  S.TurnMovements, S.ModelTurns, S.TransitPoints):
+        assert S.config_columns(config, model) == set()
 
     df = junctions([10.0, 11.0])
-    df["Processing_x"] = [1, 2]
     df["EditNotes"] = ["a", "b"]
-    config.extra_attributes["NODE"] = ["Processing_x"]
     trimmed = S.trim_to_schema(S.ThinnedJunctions, df, S.config_columns(config, S.ThinnedJunctions))
-    assert "Processing_x" in trimmed.columns and "EditNotes" not in trimmed.columns
+    assert "EditNotes" not in trimmed.columns
 
 
-def test_config_columns_scoped_per_table():
-    from types import SimpleNamespace
-
-    config = SimpleNamespace(
-        toll_columns=["Processing", "FGTS"],
-        project_columns=["Change_Type", "InServiceDate"],
-        extra_attributes={"LINK": ["upslp"], "NODE": ["hdwfr"], "TRANSIT_LINE": ["TransitType", "rail_x"]},
-    )
-    assert S.config_columns(config, S.ThinnedEdges) == {"Processing", "FGTS", "upslp"}
-    assert S.config_columns(config, S.FinalLinks) == {"Processing", "FGTS", "upslp"}
-    assert S.config_columns(config, S.ProjectRoutes) == {"Change_Type", "InServiceDate"}
-    assert S.config_columns(config, S.InputJunctions) == {"hdwfr"}
-    assert S.config_columns(config, S.ModelNodes) == {"hdwfr"}
-    assert S.config_columns(config, S.TransitLines) == {"TransitType", "rail_x"}
-    assert S.config_columns(config, S.TurnMovements) == set()
-    assert S.config_columns(config, S.ModelTurns) == set()
-    assert S.config_columns(config, S.TransitPoints) == set()
+def test_emme_extra_attributes_are_what_the_config_named():
+    """The removed config setting extra_attributes named these (in another
+    order); they are now the schema columns flagged emme_extra."""
+    extra = S.emme_extra_attributes(S.load_schemas())
+    assert extra == {
+        "LINK": ["toll1", "toll2", "toll3", "trkc1", "trkc2", "trkc3", "ttf", "PSRCEdgeID", "FacilityType",
+                 "CountID", "CountyID", "CorridorID", "FGTS", "is_managed", "bkfac", "upslp"],
+        "NODE": ["lr_walk", "hdwfr", "wait", "invt"],
+        "TRANSIT_LINE": ["frequent", "TransitType"],
+    }
+    pierce = S.emme_extra_attributes(S.load_schemas("configs/Pierce_config/schemas.py"))
+    assert set(pierce["LINK"]) == set(extra["LINK"]) - {"PSRCEdgeID"} | {"Channelization"}
+    assert pierce["TRANSIT_LINE"] == ["TransitType"]
 
 
 def test_optional_channelization_validated_when_present_and_kept():

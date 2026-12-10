@@ -195,8 +195,9 @@ class NetworkData:
         df = df[df["InServiceDate"] == self.config.model_year]
         from network_builder.schemas import columns_with, schemas_for
 
+        # Joined onto the edges by PSRCEdgeID: the Edges columns flagged toll.
         toll_columns = columns_with(schemas_for(self.config).Edges, "toll")
-        return df[self.config.toll_columns + toll_columns]
+        return df[["PSRCEdgeID"] + toll_columns]
 
     def get_transit_lines(self):
         gdf = self.get_data(self.tables_config.transit_lines, False)
