@@ -93,27 +93,42 @@ NO_CHANGE = -1
 
 
 def project_attr(description="New value set by the project; -1 or null = no change"):
-    """A directional attribute a project sets (an IJ/JI edge column)."""
-    return Field(description=description, nullable=True, ge=NO_CHANGE, metadata={"directional": True})
+    """A directional attribute a project sets (an IJ/JI edge column):
+    applied to the edges, and the latest project with a value wins."""
+    return Field(
+        description=description,
+        nullable=True,
+        ge=NO_CHANGE,
+        metadata={"directional": True, "applied_to_edges": True, "latest_project_wins": True},
+    )
 
 
 class ProjectRoutes(DataFrameModel):
     """network_data.gdf_ProjectRoutes (projects in the scenario, in service).
 
-    The directional attributes (field metadata directional: the IJ/JI edge
-    columns that are not tolls) and Oneway are the new values a project
-    sets on the edges it covers; -1 or null = no change.
+    Field metadata (core/projects.py):
+        applied_to_edges    - copied onto the edges the project covers
+                              (directional ones swapped IJ <-> JI when the
+                              edge runs against the project)
+        latest_project_wins - when several projects cover an edge, the
+                              latest one (InServiceDate) that is not -1 sets
+                              it. The other applied columns take the latest
+                              project's value, even -1.
+    In every applied column -1 (or "-1") means no change to the edge;
+    FacilityType is Change_Type as an int (99 removes the edge).
+    The directional attributes are the IJ/JI edge columns that are not
+    tolls.
     """
 
-    projRteID: Series[int] = Field(nullable=False, unique=True)
+    projRteID: Series[int] = Field(nullable=False, unique=True, metadata={"applied_to_edges": True})
     intProjID: Series[int] = Field(nullable=False)
     version: Series[int] = Field(description="Projects version year", nullable=False)
     withEvents: Series[int] = Field(description="2 = park-and-ride project (zone_inputs)", nullable=False)
-    InServiceDate: Series[int] = Field(nullable=False)
-    Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False)
-    FacilityType: Series[int] = Field(nullable=False)
-    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True)
-    Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3])
+    InServiceDate: Series[int] = Field(nullable=False, metadata={"applied_to_edges": True})
+    Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False, metadata={"applied_to_edges": True})
+    FacilityType: Series[int] = Field(nullable=False, metadata={"applied_to_edges": True})
+    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True, metadata={"applied_to_edges": True})
+    Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3], metadata={"applied_to_edges": True, "latest_project_wins": True})
     IJLanesGPAM: Series[float] = project_attr()
     IJLanesGPMD: Series[float] = project_attr()
     IJLanesGPPM: Series[float] = project_attr()

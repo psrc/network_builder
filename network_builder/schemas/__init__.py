@@ -6,10 +6,8 @@ strict=False: declared columns are required, extra columns are allowed
 when validating.
 
 A schema also lists every column later stages and writers use: after a
-stage, its tables are trimmed to their schema's columns (plus, for
-project routes, the config's project column lists: trim_to_schema,
-config_columns), so a column that is used but not declared fails loudly
-downstream.
+stage, its tables are trimmed to their schema's columns (trim_to_schema),
+so a column that is used but not declared fails loudly downstream.
 """
 
 from network_builder.schemas.am_tables import Headways, ParkRideNodes, TazIndex, TransitStops
@@ -42,7 +40,6 @@ from network_builder.schemas.validate import (
     DataError,
     columns_with,
     emme_extra_attributes,
-    config_columns,
     directional_pairs,
     thin_compare_columns,
     trim_to_schema,
@@ -86,7 +83,7 @@ __all__ = [
     "ProjectRoutes",
     "INPUT_SCHEMAS", "KEYED_SCHEMAS", "schema_columns", "columns_with", "emme_extra_attributes", "thin_compare_columns", "directional_pairs",
     "validate_table", "DataError",
-    "trim_to_schema", "config_columns",
+    "trim_to_schema",
     "Schemas", "SchemaFileError", "load_schemas", "schemas_for", "for_config",
 ]
 

@@ -60,47 +60,14 @@ def directional_pairs(model):
     return pairs
 
 
-# Config settings that name columns the build reads; trimming keeps them
-# even when no schema declares them. Every other column the build keeps is
-# declared in a schema (the package's, or the config's schema_file; see
-# schemas/custom.py).
-CONFIG_COLUMN_LISTS = (
-    "project_columns",
-    "project_update_columns",
-)
-
-
-def _config_lists(config, settings):
-    names = set()
-    for setting in settings:
-        names.update(c for c in getattr(config, setting, None) or [] if c)
-    return names
-
-
-def config_columns(config, model=None):
-    """Column names the config's column settings name for model's table.
-
-    The project lists name project-route columns (what core/projects.py
-    reads; the directional attributes are declared by the config's
-    ProjectRoutes schema), so only ProjectRoutes keeps them; other tables
-    keep none. With model None, every name in every list.
-    """
-    if model is None:
-        return _config_lists(config, CONFIG_COLUMN_LISTS)
-    # By class name along the MRO: a schema file's class may replace the
-    # package's rather than subclass it.
-    if "ProjectRoutes" in {cls.__name__ for cls in model.__mro__}:
-        return _config_lists(config, CONFIG_COLUMN_LISTS)
-    return set()
-
-
-def trim_to_schema(model, df, keep_also=()):
+def trim_to_schema(model, df):
     """df without the columns model does not declare, in df's column order.
 
-    Columns in keep_also (usually config_columns(config, model)) are kept too.
-    Returns df itself when there is nothing to drop. The index is kept.
+    Every column the build keeps is declared in a schema (the package's, or
+    the config's schema_file; see schemas/custom.py). Returns df itself
+    when there is nothing to drop. The index is kept.
     """
-    keep = set(model.to_schema().columns) | set(keep_also)
+    keep = set(model.to_schema().columns)
     columns = [c for c in df.columns if c in keep]
     if len(columns) == len(df.columns):
         return df

@@ -65,7 +65,7 @@ class ValidateSettings(BaseModel):
         stale = [k for k in (
             "dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns",
             "emme_link_columns", "additional_keep_columns", "emme_node_columns",
-            "extra_attributes", "toll_columns",
+            "extra_attributes", "toll_columns", "project_columns", "project_update_columns",
         ) if k in values]
         if stale:
             raise ValueError(
@@ -108,8 +108,6 @@ class ValidateSettings(BaseModel):
 
     transit_headway_mapper: dict
     reversibles: dict
-    project_columns: list
-    project_update_columns: list
     link_time_facility_types: list
     hot_rate_dict: dict
     hot_tolls: dict

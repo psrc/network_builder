@@ -151,7 +151,7 @@ def test_links_and_nodes_have_what_the_removed_lists_named():
 
 @pytest.mark.parametrize("setting", [
     "dir_columns", "intermediate_keep_columns", "emme_link_columns", "additional_keep_columns", "emme_node_columns",
-    "extra_attributes", "toll_columns",
+    "extra_attributes", "toll_columns", "project_columns", "project_update_columns",
 ])
 def test_removed_column_lists_are_refused(tmp_path, setting):
     import shutil
@@ -180,20 +180,19 @@ def test_trim_to_schema_keeps_declared_columns_in_df_order():
     assert S.trim_to_schema(S.ThinnedJunctions, trimmed) is trimmed  # nothing to drop
 
 
-def test_trim_keeps_project_listed_columns_on_project_routes_only():
-    from types import SimpleNamespace
-
-    config = SimpleNamespace(project_columns=["Change_Type", ""], project_update_columns=["Oneway"])
-    assert S.config_columns(config) == {"Change_Type", "Oneway"}
-    assert S.config_columns(config, S.ProjectRoutes) == {"Change_Type", "Oneway"}
-    for model in (S.ThinnedEdges, S.FinalLinks, S.InputJunctions, S.ModelNodes, S.TransitLines,
-                  S.TurnMovements, S.ModelTurns, S.TransitPoints):
-        assert S.config_columns(config, model) == set()
-
-    df = junctions([10.0, 11.0])
-    df["EditNotes"] = ["a", "b"]
-    trimmed = S.trim_to_schema(S.ThinnedJunctions, df, S.config_columns(config, S.ThinnedJunctions))
-    assert "EditNotes" not in trimmed.columns
+def test_project_columns_are_what_the_config_named():
+    """The removed config settings project_columns and
+    project_update_columns named these; they are now ProjectRoutes columns
+    flagged applied_to_edges and latest_project_wins (with every
+    directional attribute)."""
+    routes = S.ProjectRoutes
+    directional = S.columns_with(routes, "directional")
+    applied = S.columns_with(routes, "applied_to_edges")
+    latest = S.columns_with(routes, "latest_project_wins")
+    assert len(directional) == 32
+    assert set(applied) - set(directional) == {"projRteID", "Change_Type", "Modes", "FacilityType", "Oneway", "InServiceDate"}
+    assert set(latest) - set(directional) == {"Oneway"}
+    assert set(directional) <= set(applied) & set(latest)
 
 
 def test_emme_extra_attributes_are_what_the_config_named():

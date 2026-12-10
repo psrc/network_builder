@@ -418,11 +418,11 @@ class Pipeline:
 
     def _trim(self, stage, ctx, period_state):
         """Drop the columns the produced tables' schemas do not declare."""
-        from network_builder.schemas import KEYED_SCHEMAS, config_columns, for_config, trim_to_schema
+        from network_builder.schemas import KEYED_SCHEMAS, for_config, trim_to_schema
 
         def trim(schema, df):
             schema = for_config(schema, ctx.config)  # the config's schema classes
-            return trim_to_schema(schema, df, config_columns(ctx.config, schema))
+            return trim_to_schema(schema, df)
 
         for name, schema in stage.produces.items():
             value = self._get(stage, name, ctx, period_state)

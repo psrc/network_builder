@@ -221,15 +221,15 @@ class ProjectRoutes(DataFrameModel):
     sets on the edges it covers; -1 or null = no change.
     """
 
-    projRteID: Series[int] = Field(nullable=False, unique=True)
+    projRteID: Series[int] = Field(nullable=False, unique=True, metadata={"applied_to_edges": True})
     intProjID: Series[int] = Field(nullable=False)
     version: Series[int] = Field(description="Projects version year", nullable=False)
     withEvents: Series[int] = Field(description="2 = park-and-ride project (zone_inputs)", nullable=False)
-    InServiceDate: Series[int] = Field(nullable=False)
-    Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False)
-    FacilityType: Series[int] = Field(nullable=False)
-    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True)
-    Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3])
+    InServiceDate: Series[int] = Field(nullable=False, metadata={"applied_to_edges": True})
+    Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False, metadata={"applied_to_edges": True})
+    FacilityType: Series[int] = Field(nullable=False, metadata={"applied_to_edges": True})
+    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True, metadata={"applied_to_edges": True})
+    Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3], metadata={"applied_to_edges": True, "latest_project_wins": True})
     IJLanesGPAM: Series[float] = project_attr()
     IJLanesGPMD: Series[float] = project_attr()
     IJLanesGPPM: Series[float] = project_attr()

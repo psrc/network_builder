@@ -374,13 +374,18 @@ class FlagNetworkFromProjects(object):
         ij_proj_edges = project_edges[project_edges.dir == "IJ"].copy()
         ji_proj_edges = project_edges[project_edges.dir == "JI"].copy()
 
-        # The directional attributes a project sets (ProjectRoutes schema of
-        # the config: every directional, non-toll edge column it has).
+        # From the field metadata of the config's ProjectRoutes schema: the
+        # directional attributes (IJ/JI, swapped on edges that run against
+        # the project), the columns a project sets on its edges, and those
+        # where -1 means no change and the latest project with a value wins.
         project_routes_schema = schemas_for(self.config).ProjectRoutes
-        dir_columns = [
-            c for c in columns_with(project_routes_schema, "directional")
-            if c in project_edges.columns
-        ]
+
+        def present(key):
+            return [c for c in columns_with(project_routes_schema, key) if c in project_edges.columns]
+
+        dir_columns = present("directional")
+        applied_columns = present("applied_to_edges")
+        latest_wins_columns = present("latest_project_wins")
         rename_dict = {c: other for c, other in directional_pairs(project_routes_schema).items() if c in dir_columns}
 
         # Switch IJ & JI attributes for edges that are
@@ -394,9 +399,7 @@ class FlagNetworkFromProjects(object):
         merged_projects = pd.concat([ji_proj_edges, ij_proj_edges])
         merged_projects.set_index("PSRCEdgeID", inplace=True)
 
-        merged_projects = merged_projects[
-            self.config.project_columns + dir_columns
-        ]
+        merged_projects = merged_projects[applied_columns]
         scenario_edges.set_index("PSRCEdgeID", inplace=True)
 
         # Deal with edges that are updated by more than one project
@@ -417,9 +420,7 @@ class FlagNetworkFromProjects(object):
                 # Dict to hold correct attributes for each edge
                 row_dict = {"PSRCEdgeID": edge_id}
                 edges = multiple_projects[multiple_projects["PSRCEdgeID"] == edge_id]
-                for col in (
-                    dir_columns + self.config.project_update_columns
-                ):
+                for col in latest_wins_columns:
                     # If all values are -1
                     if max(edges[col].values) == -1:
                         row_dict[col] = -1

@@ -71,6 +71,7 @@ def test_each_config_has_its_region_columns(configs_dir):
     removed = {
         "dir_columns", "dir_toll_columns", "non_dir_columns", "intermediate_keep_columns", "emme_link_columns",
         "additional_keep_columns", "emme_node_columns", "extra_attributes", "toll_columns",
+        "project_columns", "project_update_columns",
     }
     assert not removed & set(settings)
 
