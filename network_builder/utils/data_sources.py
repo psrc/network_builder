@@ -236,7 +236,10 @@ class NetworkData:
         gdf_ProjectRoutes = gdf_ProjectRoutes[
             gdf_ProjectRoutes["version"] == self.config.projects_version_year
         ]
-        gdf_ProjectRoutes["FacilityType"] = gdf_ProjectRoutes["Change_Type"].astype(int)
+        # Change_Type is text; a value that is not an integer (empty, blank,
+        # ...) leaves FacilityType null, which the ProjectRoutes schema check
+        # reports with its row.
+        gdf_ProjectRoutes["FacilityType"] = pd.to_numeric(gdf_ProjectRoutes["Change_Type"], errors="coerce")
 
         # scenario:
         df_tblProjectsInScenarios = self.get_data(

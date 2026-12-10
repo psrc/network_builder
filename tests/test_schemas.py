@@ -184,14 +184,17 @@ def test_project_columns_are_what_the_config_named():
     """The removed config settings project_columns and
     project_update_columns named these; they are now ProjectRoutes columns
     flagged applied_to_edges and latest_project_wins (with every
-    directional attribute)."""
+    directional attribute; Modes, FacilityType and Change_Type became
+    latest_project_wins later)."""
     routes = S.ProjectRoutes
     directional = S.columns_with(routes, "directional")
     applied = S.columns_with(routes, "applied_to_edges")
     latest = S.columns_with(routes, "latest_project_wins")
     assert len(directional) == 32
     assert set(applied) - set(directional) == {"projRteID", "Change_Type", "Modes", "FacilityType", "Oneway", "InServiceDate"}
-    assert set(latest) - set(directional) == {"Oneway"}
+    # projRteID and InServiceDate are the latest project's; the attributes
+    # (Oneway, Modes, FacilityType, Change_Type) the latest that is not -1.
+    assert set(latest) - set(directional) == {"Oneway", "Modes", "FacilityType", "Change_Type"}
     assert set(directional) <= set(applied) & set(latest)
 
 

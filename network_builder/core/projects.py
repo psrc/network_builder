@@ -421,8 +421,14 @@ class FlagNetworkFromProjects(object):
                 row_dict = {"PSRCEdgeID": edge_id}
                 edges = multiple_projects[multiple_projects["PSRCEdgeID"] == edge_id]
                 for col in latest_wins_columns:
+                    if not pd.api.types.is_numeric_dtype(edges[col]):
+                        # Text (Modes, Change_Type): "-1" or null = no change
+                        # from that project; the latest other value wins.
+                        values = edges[col]
+                        changes = values[values.notna() & ~values.astype(str).str.strip().eq("-1")]
+                        row_dict[col] = changes.iloc[0] if len(changes) else "-1"
                     # If all values are -1
-                    if max(edges[col].values) == -1:
+                    elif max(edges[col].values) == -1:
                         row_dict[col] = -1
                     elif np.isnan(np.min(edges[col].values)):
                         self._logger.info(

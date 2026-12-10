@@ -176,3 +176,23 @@ def test_build_with_a_schema_file_matches_truth(tmp_path):
 
     assert result.returncode == 0, result.stderr[-3000:]
     assert_matches_truth(output)
+
+
+@pytest.mark.parametrize("blank", ["", " "])
+def test_blank_change_type_stops_the_build(tmp_path, blank):
+    """Change_Type (the source of a project's FacilityType) cannot be empty
+    or blank: the ProjectRoutes schema check stops the build at the inputs."""
+
+    def blank_change_type(routes):
+        routes["Change_Type"] = blank
+
+    data = corrupt(tmp_path, "ProjectRoutes", blank_change_type)
+    configs, output = make_configs(tmp_path, data)
+
+    result = build(configs)
+
+    assert result.returncode == 1, result.stderr[-3000:]
+    assert "Traceback" not in result.stderr
+    log = run_log(output)
+    assert "Build stopped: ProjectRoutes failed its schema checks" in log
+    assert "Change_Type" in log

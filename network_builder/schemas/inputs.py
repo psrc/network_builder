@@ -112,8 +112,8 @@ class ProjectRoutes(DataFrameModel):
                               edge runs against the project)
         latest_project_wins - when several projects cover an edge, the
                               latest one (InServiceDate) that is not -1 sets
-                              it. The other applied columns take the latest
-                              project's value, even -1.
+                              it. The other applied columns (projRteID,
+                              InServiceDate) take the latest project's.
     In every applied column -1 (or "-1") means no change to the edge;
     FacilityType is Change_Type as an int (99 removes the edge).
     The directional attributes are the IJ/JI edge columns that are not
@@ -125,9 +125,9 @@ class ProjectRoutes(DataFrameModel):
     version: Series[int] = Field(description="Projects version year", nullable=False)
     withEvents: Series[int] = Field(description="2 = park-and-ride project (zone_inputs)", nullable=False)
     InServiceDate: Series[int] = Field(nullable=False, metadata={"applied_to_edges": True})
-    Change_Type: Series[str] = Field(description="Source of FacilityType", nullable=False, metadata={"applied_to_edges": True})
-    FacilityType: Series[int] = Field(nullable=False, metadata={"applied_to_edges": True})
-    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True, metadata={"applied_to_edges": True})
+    Change_Type: Series[str] = Field(description="Source of FacilityType (an integer code; -1 = no change); not empty or blank", nullable=False, str_matches=r"\s*\S", metadata={"latest_project_wins": True, "applied_to_edges": True})
+    FacilityType: Series[int] = Field(nullable=False, metadata={"latest_project_wins": True, "applied_to_edges": True})
+    Modes: Series[str] = Field(description="New modes; null = no change", nullable=True, metadata={"latest_project_wins": True, "applied_to_edges": True})
     Oneway: Series[float] = Field(description="New Oneway code; -1 or null = no change", nullable=True, isin=[NO_CHANGE, 0, 1, 2, 3], metadata={"applied_to_edges": True, "latest_project_wins": True})
     IJLanesGPAM: Series[float] = project_attr()
     IJLanesGPMD: Series[float] = project_attr()
