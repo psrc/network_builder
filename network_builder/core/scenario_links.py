@@ -65,7 +65,7 @@ class BuildScenarioLinks(object):
         reverse_links = self._configure_standard_attributes(
             reverse_links, self.config.standard_links
         )
-        network = pd.concat([network, reverse_links])
+        network = pd.concat([network, reverse_links]).copy()
         network.reset_index(inplace=True)
 
         # configure HOV attributes
@@ -137,8 +137,8 @@ class BuildScenarioLinks(object):
         return network
 
     def _update_hov_oneway(self, network):
-        # A two way GP lane does not always have two way GP
-        hov_edges = network[network["FacilityType"] == 999]
+        # Managed lanes do not necessarily share the GP direction.
+        hov_edges = network.loc[network["is_managed"] == 1].copy()
         # One way IJ HOV:
         hov_edges["Oneway"] = np.where(
             (hov_edges["Oneway"] == 2)
@@ -173,10 +173,10 @@ class BuildScenarioLinks(object):
         return hov_edges
 
     def _switch_oneway_ji(self, network):
-        ji_edges = network[network["Oneway"] == 1]
+        ji_edges = network.loc[network["Oneway"] == 1].copy()
         flipped_geom = ji_edges.geometry.apply(self._flip_edges)
         # update with flipped geometry
-        ji_edges.geometry.update(flipped_geom)
+        ji_edges["geometry"] = flipped_geom
         cols = self._switch_attributes_dict()
 
         ji_edges = ji_edges.rename(columns=cols)
@@ -184,10 +184,10 @@ class BuildScenarioLinks(object):
         return ji_edges
 
     def _reverse_reversibles(self, network):
-        reversibles = network[network["Oneway"] == 3]
+        reversibles = network.loc[network["Oneway"] == 3].copy()
         flipped_geom = reversibles.geometry.apply(self._flip_edges)
         # update reversibles with flipped geometry
-        reversibles.geometry.update(flipped_geom)
+        reversibles["geometry"] = flipped_geom
         # now switch attributes
         # switch_columns = [x[1] + x[0] + x[2:] for x in self.config['dir_columns']]
         # rename_dict = dict(zip(self.config['dir_columns'], switch_columns))
@@ -199,12 +199,14 @@ class BuildScenarioLinks(object):
 
     def _create_reverse_links(self, network):
         if self.reversible_both_dir:
-            two_way_edges = network[(network["Oneway"] == 2) | (network["Oneway"] == 3)]
+            two_way_edges = network.loc[
+                (network["Oneway"] == 2) | (network["Oneway"] == 3)
+            ].copy()
         else:
-            two_way_edges = network[network["Oneway"] == 2]
+            two_way_edges = network.loc[network["Oneway"] == 2].copy()
         # flip geometry
         flipped_geom = two_way_edges.geometry.apply(self._flip_edges)
-        two_way_edges.geometry.update(flipped_geom)
+        two_way_edges["geometry"] = flipped_geom
         # switch IJ & JI attributes for edges that are digitized in the opposite direction of the project
         cols = self._switch_attributes_dict()
         two_way_edges = two_way_edges.rename(columns=cols)
@@ -217,9 +219,11 @@ class BuildScenarioLinks(object):
         reverse_walk_links = reverse_walk_links[
             (reverse_walk_links["Oneway"] == 0) | (reverse_walk_links["Oneway"] == 1)
         ]
-        reverse_walk_links = reverse_walk_links[reverse_walk_links["is_managed"] == 0]
+        reverse_walk_links = reverse_walk_links[
+            reverse_walk_links["is_managed"] == 0
+        ].copy()
         flipped_geom = reverse_walk_links.geometry.apply(self._flip_edges)
-        reverse_walk_links.geometry.update(flipped_geom)
+        reverse_walk_links["geometry"] = flipped_geom
         cols = self._switch_attributes_dict()
         reverse_walk_links = reverse_walk_links.rename(columns=cols)
         # set these these all to oneway IJ-dont want them to get picked up by a JI query later on
@@ -305,12 +309,24 @@ class BuildScenarioLinks(object):
         return edges
 
     def _configure_hov_attributes(self, edges):
+        #codes = edges["IJLanesHOV" + self.time_period]
+        # invalid = ~codes.isin(self.config.hov_modes) | ~codes.isin(
+        #     self.config.hov_lanes
+        # )
+        # if invalid.any():
+        #     invalid_links = edges.loc[
+        #         invalid, ["PSRCEdgeID", "IJLanesHOV" + self.time_period]
+        #     ]
+        #     raise ValueError(
+        #         f"Unmapped HOV codes for time period {self.time_period}: "
+        #         f"{invalid_links.to_dict('records')}"
+        #     )
         # first recode modes to the HOV lanes field, which is a lookup for type of HOV and number of lanes
         edges.modes = edges["IJLanesHOV" + self.time_period]
         # Now use dict to recode
-        edges.modes.replace(self.config.hov_modes, inplace=True)
+        edges["modes"] = edges["modes"].replace(self.config.hov_modes)
         edges.lanes = edges["IJLanesHOV" + self.time_period]
-        edges.lanes.replace(self.config.hov_lanes, inplace=True)
+        edges["lanes"] = edges["lanes"].replace(self.config.hov_lanes)
         edges.ul1 = edges[self.config.hov_capacity]
         edges.i = edges.NewINode
         edges.j = edges.NewJNode
@@ -326,7 +342,7 @@ class BuildScenarioLinks(object):
         edges.ul2 = edges.ul2.astype(float)
         edges.ul2 = np.where(
             edges["FacilityType"].isin(self.config.link_time_facility_types),
-            edges.Processing_x / 1000.0,
+            edges.Processing / 1000.0,
             edges.ul2,
         )
         return edges

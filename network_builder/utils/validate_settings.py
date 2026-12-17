@@ -138,7 +138,7 @@ class ValidateTableSettings(BaseModel):
 
     projects_in_scenarios: str
 
-    project_attributes: str
+    project_attributes: Optional[str] = None
 
     point_events: str
 

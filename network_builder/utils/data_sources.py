@@ -1,20 +1,9 @@
-import os
-import pyodbc
 import sqlalchemy
 from pymssql import connect
-import time
-from pandas import read_sql
 from shapely import wkt
-from shapely.geometry import Point
 import geopandas as gpd
-from geopandas import GeoDataFrame
 import pandas as pd
-import os
-import numpy as np
-import yaml
 from pathlib import Path
-import time
-import sys
 
 
 def read_from_sde(
@@ -185,7 +174,8 @@ class NetworkData:
         gdf = gdf.merge(self.df_tolls, how="left", on="PSRCEdgeID")
         fill_colls = [col for col in gdf.columns if "geom" not in col]
         for col in fill_colls:
-            gdf[col].fillna(0, inplace=True)
+            if pd.api.types.is_numeric_dtype(gdf[col]):
+                gdf[col].fillna(0, inplace=True)
         return gdf
 
     def get_projects(self):
@@ -205,15 +195,14 @@ class NetworkData:
         gdf_ProjectRoutes = gdf_ProjectRoutes[
             gdf_ProjectRoutes["intProjID"].isin(df_tblProjectsInScenarios["intProjID"])
         ]
-        df_tblLineProjects = self.get_data(self.tables_config.project_attributes, True)
-        # project attributes
-        df_tblLineProjects = df_tblLineProjects[
-            df_tblLineProjects.projRteID.isin(gdf_ProjectRoutes.projRteID)
-        ]
 
-        gdf_ProjectRoutes = gdf_ProjectRoutes.merge(
-            df_tblLineProjects, how="left", on="projRteID"
-        )
+        if self.tables_config.project_attributes:
+            df_tblLineProjects = self.get_data(self.tables_config.project_attributes, True)
+            # project attributes
+            df_tblLineProjects = df_tblLineProjects[
+                df_tblLineProjects.projRteID.isin(gdf_ProjectRoutes.projRteID)]
+            gdf_ProjectRoutes = gdf_ProjectRoutes.merge(df_tblLineProjects, how="left", on="projRteID")
+            
         return gdf_ProjectRoutes.loc[
             gdf_ProjectRoutes["InServiceDate"] <= self.config.model_year
         ]

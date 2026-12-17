@@ -22,3 +22,8 @@ Update INRO path file from Emme to point to network_builder environment
 Activate network_builder environment and run the code after adjusting settings in **config.yaml** and **network_config.yaml**
   - `activate network_builder`
   - `python build_network.py`
+
+Managed links use the directional `IJLanesHOV` and `JILanesHOV` values to
+determine their permitted direction. Each active HOV code must be present in
+both `hov_modes` and `hov_lanes` in the configuration. An unmapped code raises
+an error identifying the time period and affected edge IDs.
