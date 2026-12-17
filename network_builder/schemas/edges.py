@@ -67,6 +67,7 @@ class Edges(DataFrameModel):
     Oneway: Series[int] = Field(description="One-way indicator", metadata={"directional": False, "thin_compare": True}, nullable=False, isin=ONEWAY_CODES)
     CountID: Series[int] = Field(description="Count ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
     CountyID: Series[int] = Field(description="County ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
+    StateRoute: Series[int] = Field(description="State Route ID", metadata={"directional": False, "thin_compare": True}, nullable=False)
     Processing: Series[int] = Field(description="Processing code (external stations: Processing / 1000)", metadata={"directional": False, "thin_compare": True}, nullable=False)
     Modes: Series[str] = Field(description="Allowed modes (Emme mode letters)", metadata={"directional": False, "thin_compare": True}, nullable=False)
     CorridorID: Series[int] = Field(description="Corridor ID", metadata={"directional": False, "thin_compare": False}, nullable=False)

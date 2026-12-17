@@ -42,6 +42,7 @@ CONFIG_DIRS = sorted(p.parent for p in ROOT.glob("configs/*/config.yaml")) + [
 REGION_COLUMNS = {
     "hotspur_2050_asim": set(),  # the package's schemas
     "hotspur_2050_asim_frozen": set(),
+    "hotspur_baseyear_asim": set(),
     "psrc_config_plexus": set(),
     "configs": set(),  # the small network
     "psrc_config": {"Processing_x"},
@@ -87,7 +88,7 @@ def test_regression_config_columns():
     compared = set(thin_compare_columns(schemas.ScenarioEdges)) & carried
     assert compared - directional == {
         "FacilityType", "NewFacilityType", "LinkType", "projRteID", "Modes",
-        "Oneway", "CountID", "CountyID", "Processing",
+        "Oneway", "CountID", "CountyID", "Processing", "StateRoute",
     }
 
 

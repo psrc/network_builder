@@ -131,6 +131,7 @@ def test_thinning_keeps_what_intermediate_keep_columns_kept():
     assert set(columns) - set(S.directional_pairs(edges)) == {
         "PSRCEdgeID", "FacilityType", "NewFacilityType", "LinkType", "Modes", "INode", "JNode",
         "Oneway", "CountID", "CountyID", "CorridorID", "FGTS", "geometry", "projRteID", "Processing",
+        "StateRoute",  # added 2026-12-17
     }
 
 
@@ -141,11 +142,11 @@ def test_links_and_nodes_have_what_the_removed_lists_named():
     emme = ["direction", "i", "j", "length", "modes", "type", "lanes", "vdf", "ul1", "ul2", "ul3",
             "toll1", "toll2", "toll3", "trkc1", "trkc2", "trkc3", "ttf"]
     kept = ["geometry", "PSRCEdgeID", "FacilityType", "Processing", "projRteID", "CountID",
-            "CountyID", "CorridorID", "FGTS", "is_managed", "bkfac"]
+            "CountyID", "CorridorID", "StateRoute", "FGTS", "is_managed", "bkfac"]  # + StateRoute (2026-12-17)
     assert S.columns_with(S.ModelLinks, "emme") == emme
     assert S.schema_columns(S.ModelLinks) == ["id"] + emme + kept + ["Channelization"]
-    assert S.schema_columns(S.ModelNodes) == [
-        "is_zone", "i", "Processing", "P_RStalls", "PSRCjunctID", "lr_walk", "hdwfr", "wait", "invt", "geometry",
+    assert S.schema_columns(S.ModelNodes) == [  # + JunctionType (2026-12-17)
+        "is_zone", "i", "JunctionType", "Processing", "P_RStalls", "PSRCjunctID", "lr_walk", "hdwfr", "wait", "invt", "geometry",
     ]
 
 
@@ -204,12 +205,12 @@ def test_emme_extra_attributes_are_what_the_config_named():
     extra = S.emme_extra_attributes(S.load_schemas())
     assert extra == {
         "LINK": ["toll1", "toll2", "toll3", "trkc1", "trkc2", "trkc3", "ttf", "PSRCEdgeID", "FacilityType",
-                 "CountID", "CountyID", "CorridorID", "FGTS", "is_managed", "bkfac", "upslp"],
-        "NODE": ["lr_walk", "hdwfr", "wait", "invt"],
+                 "CountID", "CountyID", "CorridorID", "StateRoute", "FGTS", "is_managed", "bkfac", "upslp"],
+        "NODE": ["JunctionType", "lr_walk", "hdwfr", "wait", "invt"],  # + StateRoute, JunctionType (2026-12-17)
         "TRANSIT_LINE": ["frequent", "TransitType"],
     }
     pierce = S.emme_extra_attributes(S.load_schemas("configs/Pierce_config/schemas.py"))
-    assert set(pierce["LINK"]) == set(extra["LINK"]) - {"PSRCEdgeID"} | {"Channelization"}
+    assert set(pierce["LINK"]) == set(extra["LINK"]) - {"PSRCEdgeID", "StateRoute"} | {"Channelization"}
     assert pierce["TRANSIT_LINE"] == ["TransitType"]
 
 

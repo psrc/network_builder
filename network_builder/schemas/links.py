@@ -58,6 +58,7 @@ class ModelLinks(DataFrameModel):
     CountID: Series[float] = Field(description="Count ID; null on weave links", nullable=True, metadata={"emme_extra": True})
     CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True, metadata={"emme_extra": True})
     CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True, metadata={"emme_extra": True})
+    StateRoute: Series[int] = Field(description="State Route ID; null on weave links", nullable=True, metadata={"emme_extra": True})
     FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True, metadata={"emme_extra": True})
     is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1], metadata={"emme_extra": True})
     bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True, metadata={"emme_extra": True})
@@ -100,6 +101,7 @@ class ModelNodes(DataFrameModel):
 
     is_zone: Series[int] = Field(description="1 for zone centroids", nullable=False, isin=[0, 1])
     i: Series[int] = Field(description="Emme node id (ScenarioNodeID)", nullable=False, unique=True)
+    JunctionType: Series[int] = Field(description="Junction type; 10 is always kept when thinning", nullable=False, metadata={"emme_extra": True})
     Processing: Series[float] = Field(description="Processing code of the junction (external stations); null when it has none", nullable=True)
     P_RStalls: Series[float] = Field(description="Park-and-ride stalls; null when the node is not a lot", nullable=True)
     PSRCjunctID: Series[int] = Field(description="Source junction", nullable=False)
