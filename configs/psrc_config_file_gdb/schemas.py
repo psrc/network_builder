@@ -84,6 +84,7 @@ class ModelLinks(DataFrameModel):
     CountID: Series[float] = Field(description="Count ID; null on weave links", nullable=True, metadata={"emme_extra": True})
     CountyID: Series[float] = Field(description="County ID; null on weave links", nullable=True, metadata={"emme_extra": True})
     CorridorID: Series[float] = Field(description="Corridor ID; null on weave links", nullable=True, metadata={"emme_extra": True})
+    StateRoute: Series[int] = Field(description="State Route ID; null on weave links", nullable=True, metadata={"emme_extra": True})
     FGTS: Series[float] = Field(description="Freight class; null on weave links", nullable=True, metadata={"emme_extra": True})
     is_managed: Series[float] = Field(description="1 on managed lanes, 0 on GP; null on weave links", nullable=True, isin=[0, 1], metadata={"emme_extra": True})
     bkfac: Series[float] = Field(description="Bike facility; null on weave links", nullable=True, metadata={"emme_extra": True})
